@@ -66,7 +66,14 @@ npm run setup
 
 > 如果你也需要使用 OpenList 连接百度网盘/NAS，可改运行 `npm run setup:openlist` 顺带下载 OpenList 二进制。
 
-### 2. 启动服务
+### 2. 启动服务（支持小白双击启动 & 自动更新）
+
+**方式 A：双击直接启动（推荐给不太会命令行的朋友）**
+- **macOS**：直接双击仓库根目录的 **`SofaKTV.command`**（可右键制作替身拖到桌面）。
+  > 首次下载如果是从 GitHub 点 ZIP 解压（没有 `.git`），建议还是先用一次 `git clone` 下载仓库，这样以后每次双击 `SofaKTV.command` 都会**自动 `git pull` 拉取最新更新**、必要时自动重装依赖和重建前端，然后自动弹出浏览器进入 `/tv` 大屏！
+- **Windows**：直接双击仓库根目录的 **`SofaKTV.bat`**（或旧版 `KTV.bat`，可右键「发送到 → 桌面快捷方式」），同样会在启动时自动检查 GitHub 更新、构建并弹出 `/tv` 大屏。
+
+**方式 B：命令行启动**
 
 ```bash
 npm start
