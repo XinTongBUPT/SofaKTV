@@ -28,14 +28,15 @@ Embedded Web TV Player · Phone QR Song Queue · YouTube & Bilibili Sources · R
   - **YouTube** works great worldwide (optionally reuse your local browser cookies via `yt-dlp` for ad-free high quality); **Bilibili** works directly in mainland China without a proxy.
   - `auto_cache` is enabled by default: played tracks are cached locally into `library/yt-cache` (40 GB cap by default, oldest evicted automatically) for instant playback next time.
   - Still supports local video folders and OpenList (Baidu Netdisk / NAS / WebDAV / SMB) libraries.
-- **🎙️ Real-Time Spectral Vocal Reduction & Pitch Shift (Web Audio)**:
-  - Built-in `AudioWorklet` real-time STFT center-vocal suppressor targeted strictly at the vocal core frequency band so low-end kick/bass and high-frequency cymbals stay full and crisp. Supports Gentle / Deep presets and instant toggle mid-song.
-  - Real-time `-6` to `+6` semitone key shifting, plus automatic Left/Right channel detection & switching for dual-channel KTV tracks.
+- **🎙️ Real-Time Spectral Vocal Reduction, Pitch Shift & 300% Volume Boost (Web Audio)**:
+  - Built-in `AudioWorklet` real-time STFT center-vocal suppressor targeted strictly at the vocal core band so kick/bass and cymbals stay full and crisp. Supports Gentle / Deep presets, **Auto-Inst** across songs, and instant toggle mid-song.
+  - Real-time `-6` to `+6` semitone key shifting, automatic Left/Right channel detection for dual-channel KTV tracks, and **0%–300% output boost** with a protective limiter for quiet videos.
 - **🎬 Video Lead for Burned-In Lyric MVs (`0.0s ~ +4.0s`)**: When singing regular music videos that have burned-in lyrics appearing slightly late, advance a silent visual overlay ahead of audio without touching or interrupting audio playback.
 - **💬 Smart Lyrics & Living-Room Party FX**:
   - Automatic synced LRC matching with multi-candidate switching, timing offset adjustment, or plain-text/LRC lyrics pasted straight from a phone to the TV screen.
-  - Guests can send flying danmaku and full-screen party reactions (applause, petals, confetti, fire, etc. with SFX) plus end-of-song celebratory score cards.
-- **🔀 Fair Queue Shuffle**: Prioritizes already-cached tracks to minimize buffering wait and interleaves singers so no single person monopolizes consecutive turns; destructive "Clear Queue" buttons are removed from both phone and host views to prevent accidental wipes.
+  - Guests can set a display name (**`🎤 Name`**), send flying danmaku and full-screen party reactions (applause, petals, confetti, fire, etc. with SFX), view session history & end-of-song score cards, and submit track/audio **`💬 Feedback`** directly to the host's `/admin` page.
+- **🔀 Fair Queue Shuffle & Idle Radio**: Queue persists in SQLite and resumes automatically; shuffle prioritizes cached tracks and interleaves singers fairly; optional **Idle Radio** plays cached MVs when idle; destructive "Clear Queue" buttons are removed from both phone and host views to prevent accidental wipes.
+- **🔐 Optional Room Passcode & Wi-Fi Dual QR**: Configure `wifi` in `config.json` to display a step-by-step Wi-Fi + Queue dual QR, or set up remote tunnel access with guest/admin passcodes (see [docs/remote-party.md](docs/remote-party.md)).
 - **🌍 One-Click Bilingual UI (`EN / 中`)**: Switch between English and Chinese anytime via the top-right `EN / 中` button (auto-detects browser language on first visit and remembers each device's choice).
 - **🏷️ Custom Room Name & Short LAN URL**:
   - Set `"room_name"` in `config.json` (defaults to `SofaKTV`).
@@ -98,6 +99,7 @@ Startup logs print your local and LAN URLs:
 - **Host / TV Screen**: `http://localhost:8080/tv`
 - **Phone Remote / Queue**: Scan the QR code on `/tv`, or visit `http://<LAN-IP>:8080` (on macOS also `http://ktv.local:8080`)
 - **Admin Dashboard**: `http://localhost:8080/admin`
+- **`/tv` Keyboard Shortcuts**: `Space` Play/Pause · `F` Fullscreen · `N` Next · `V` Toggle Vocals · `L` Toggle Lyrics · `Q` Toggle Fullscreen QR
 
 ---
 
