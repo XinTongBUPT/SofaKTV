@@ -7,7 +7,9 @@
 网页内嵌大屏播放 · 手机扫码点歌 · YouTube / B站双音源 · 实时消音与升降调
 
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-blue)](#-快速开始)
-[![Node](https://img.shields.io/badge/node-%E2%89%A522-green)](#0-前置依赖)
+[![Node](https://img.shields.io/badge/node-%E2%89%A522-green)](#0-前置依赖只需装一次)
+
+**中文** | [English](README.en.md)
 
 </div>
 
