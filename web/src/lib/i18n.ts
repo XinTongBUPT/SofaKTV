@@ -10,9 +10,6 @@ function detectInitialLocale(): Locale {
       const saved = localStorage.getItem(LOCALE_KEY);
       if (saved === "zh" || saved === "en") return saved;
     }
-    if (typeof navigator !== "undefined") {
-      return /^zh\b/i.test(navigator.language || "zh") ? "zh" : "en";
-    }
   } catch {
     /* ignore */
   }

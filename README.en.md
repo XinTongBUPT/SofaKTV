@@ -37,7 +37,7 @@ Embedded Web TV Player · Phone QR Song Queue · YouTube & Bilibili Sources · R
   - Guests can set a display name (**`🎤 Name`**), send flying danmaku and full-screen party reactions (applause, petals, confetti, fire, etc. with SFX), view session history & end-of-song score cards, and submit track/audio **`💬 Feedback`** directly to the host's `/admin` page.
 - **🔀 Fair Queue Shuffle & Idle Radio**: Queue persists in SQLite and resumes automatically; shuffle prioritizes cached tracks and interleaves singers fairly; optional **Idle Radio** plays cached MVs when idle; destructive "Clear Queue" buttons are removed from both phone and host views to prevent accidental wipes.
 - **🔐 Optional Room Passcode & Wi-Fi Dual QR**: Configure `wifi` in `config.json` to display a step-by-step Wi-Fi + Queue dual QR, or set up remote tunnel access with guest/admin passcodes (see [docs/remote-party.md](docs/remote-party.md)).
-- **🌍 One-Click Bilingual UI (`EN / 中`)**: Switch between English and Chinese anytime via the top-right `EN / 中` button (auto-detects browser language on first visit and remembers each device's choice).
+- **🌍 One-Click Bilingual UI (`EN / 中`)**: Defaults to Chinese and lets you switch between English and Chinese anytime via the top-right `EN / 中` button (remembered per device).
 - **🏷️ Custom Room Name & Short LAN URL**:
   - Set `"room_name"` in `config.json` (defaults to `SofaKTV`).
   - On macOS, automatically advertises `ktv.local` via built-in `dns-sd` without renaming your Mac.
