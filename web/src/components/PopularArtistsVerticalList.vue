@@ -3,6 +3,7 @@ import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "../lib/api";
 import { artistColor as colorFor } from "../lib/artist-color";
+import { bi } from "../lib/i18n";
 
 type Row = { artist: string; count: number; portrait: string | null };
 
@@ -41,12 +42,12 @@ function openAll() {
 <template>
   <div class="flex flex-col h-full min-h-0">
     <div class="flex items-baseline justify-between mb-2 shrink-0 px-1">
-      <h3 class="h-section">流行歌手</h3>
+      <h3 class="h-section">{{ bi("流行歌手", "Popular Artists") }}</h3>
       <button
         class="text-xs text-muted hover:text-white transition-colors"
         @click="openAll"
       >
-        全部 →
+        {{ bi("全部 →", "All →") }}
       </button>
     </div>
     <ul
@@ -95,6 +96,6 @@ function openAll() {
         </button>
       </li>
     </ul>
-    <div v-else class="text-xs text-muted px-2 py-2">尚无</div>
+    <div v-else class="text-xs text-muted px-2 py-2">{{ bi("尚无", "None yet") }}</div>
   </div>
 </template>

@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref, computed, watch } from "vue";
 import { onWs } from "../lib/ws";
 import { api } from "../lib/api";
+import { bi } from "../lib/i18n";
 
 type Stats = {
   total: number;
@@ -508,27 +509,27 @@ async function downloadSelected() {
 
 <template>
   <div class="p-4 lg:p-6 space-y-6">
-    <h1 class="text-2xl font-bold">曲库</h1>
+    <h1 class="text-2xl font-bold">{{ bi("曲库", "Library") }}</h1>
 
     <!-- STATS -->
     <div v-if="stats" class="grid gap-3 grid-cols-2 lg:grid-cols-4">
       <div class="card">
-        <div class="text-xs text-muted">总歌数</div>
+        <div class="text-xs text-muted">{{ bi("总歌数", "Total Songs") }}</div>
         <div class="text-3xl font-bold mt-1">{{ stats.total }}</div>
       </div>
       <div class="card">
-        <div class="text-xs text-muted">已缓存</div>
+        <div class="text-xs text-muted">{{ bi("已缓存", "Cached") }}</div>
         <div class="text-3xl font-bold mt-1">
           {{ stats.cached }}
           <span class="text-sm text-muted">/ {{ stats.total }}</span>
         </div>
       </div>
       <div class="card">
-        <div class="text-xs text-muted">磁盘占用</div>
+        <div class="text-xs text-muted">{{ bi("磁盘占用", "Disk Used") }}</div>
         <div class="text-3xl font-bold mt-1">{{ fmtBytes(stats.bytes) }}</div>
       </div>
       <div class="card">
-        <div class="text-xs text-muted">歌手数</div>
+        <div class="text-xs text-muted">{{ bi("歌手数", "Artists") }}</div>
         <div class="text-3xl font-bold mt-1">{{ stats.artist_count }}</div>
       </div>
     </div>
@@ -536,7 +537,7 @@ async function downloadSelected() {
     <!-- TOP-N + LANG breakdown -->
     <div v-if="stats" class="grid gap-4 lg:grid-cols-2">
       <div class="card space-y-2">
-        <h3 class="h-section">歌最多的歌手 Top 10</h3>
+        <h3 class="h-section">{{ bi("歌最多的歌手 Top 10", "Top 10 Artists") }}</h3>
         <ul class="space-y-1.5">
           <li
             v-for="r in stats.top_artists"
@@ -549,7 +550,7 @@ async function downloadSelected() {
         </ul>
       </div>
       <div class="card space-y-2">
-        <h3 class="h-section">语种分布</h3>
+        <h3 class="h-section">{{ bi("语种分布", "Languages") }}</h3>
         <ul class="space-y-1.5">
           <li
             v-for="r in stats.by_lang"
@@ -568,14 +569,14 @@ async function downloadSelected() {
          button was removed: it duplicates the same feature with a
          flakier code path and confused the UI. -->
     <div class="card space-y-3">
-      <h3 class="h-section">扫描入库</h3>
+      <h3 class="h-section">{{ bi("扫描入库", "Scan Local Folder") }}</h3>
       <div class="flex flex-wrap gap-2">
         <button
           class="btn-primary text-sm"
           :disabled="scanning || importing || baiduScanning"
           @click="startImport"
         >
-          {{ importing ? "导入中..." : "📁 扫本地目录" }}
+          {{ importing ? bi("导入中...", "Importing...") : bi("📁 扫本地目录", "📁 Scan Local") }}
         </button>
       </div>
       <div
@@ -948,17 +949,17 @@ async function downloadSelected() {
         <input
           v-model="filter"
           class="input flex-1 min-w-[200px]"
-          placeholder="按 标题/歌手/拼音 过滤"
+          :placeholder="bi('按 标题/歌手/拼音 过滤', 'Filter by title / artist / pinyin')"
         />
         <label class="text-xs text-muted flex items-center gap-1.5">
           <input v-model="cachedOnly" type="checkbox" />
-          只看已缓存
+          {{ bi("只看已缓存", "Cached only") }}
         </label>
         <select v-model="limit" class="bg-elevated rounded px-2 py-1.5 text-xs">
-          <option :value="25">25/页</option>
-          <option :value="50">50/页</option>
-          <option :value="100">100/页</option>
-          <option :value="200">200/页</option>
+          <option :value="25">25/{{ bi("页", "p") }}</option>
+          <option :value="50">50/{{ bi("页", "p") }}</option>
+          <option :value="100">100/{{ bi("页", "p") }}</option>
+          <option :value="200">200/{{ bi("页", "p") }}</option>
         </select>
       </div>
 
@@ -977,36 +978,36 @@ async function downloadSelected() {
                     songs.some((s) => selected.has(s.id)) &&
                     !songs.every((s) => selected.has(s.id))
                   "
-                  title="全选/全不选（仅未缓存会进入下载）"
+                  :title="bi('全选/全不选（仅未缓存会进入下载）', 'Select all (only uncached will download)')"
                   @change="toggleSelectAllVisible"
                 />
               </th>
               <th class="px-3 py-2 text-left cursor-pointer" @click="setSort('title')">
-                标题{{ caret('title') }}
+                {{ bi("标题", "Title") }}{{ caret('title') }}
               </th>
               <th class="px-3 py-2 text-left cursor-pointer" @click="setSort('artist')">
-                歌手{{ caret('artist') }}
+                {{ bi("歌手", "Artist") }}{{ caret('artist') }}
               </th>
-              <th class="px-3 py-2 text-left">语种</th>
+              <th class="px-3 py-2 text-left">{{ bi("语种", "Lang") }}</th>
               <th
                 class="px-3 py-2 text-right cursor-pointer"
                 @click="setSort('size_bytes')"
               >
-                大小{{ caret('size_bytes') }}
+                {{ bi("大小", "Size") }}{{ caret('size_bytes') }}
               </th>
               <th
                 class="px-3 py-2 text-right cursor-pointer"
                 @click="setSort('play_count')"
               >
-                次数{{ caret('play_count') }}
+                {{ bi("次数", "Plays") }}{{ caret('play_count') }}
               </th>
               <th
                 class="px-3 py-2 text-right cursor-pointer"
                 @click="setSort('last_played_at')"
               >
-                最近{{ caret('last_played_at') }}
+                {{ bi("最近", "Last Played") }}{{ caret('last_played_at') }}
               </th>
-              <th class="px-3 py-2 text-center">缓存</th>
+              <th class="px-3 py-2 text-center">{{ bi("缓存", "Cached") }}</th>
             </tr>
           </thead>
           <tbody>

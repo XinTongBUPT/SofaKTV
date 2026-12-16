@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref, computed } from "vue";
 import { api, type Song } from "../lib/api";
 import { onWs } from "../lib/ws";
+import { bi } from "../lib/i18n";
 
 withDefaults(
   defineProps<{
@@ -73,7 +74,7 @@ function fmt(s: number): string {
 }
 
 function channelLabel(c: "L" | "R" | "both") {
-  return c === "L" ? "L 声道" : c === "R" ? "R 声道" : "双声道";
+  return c === "L" ? bi("L 声道", "Left Ch") : c === "R" ? bi("R 声道", "Right Ch") : bi("双声道", "Stereo");
 }
 
 const progressPct = computed(() =>
@@ -101,7 +102,7 @@ defineExpose({ song, vocalChannel });
     <div v-if="song" class="space-y-3">
       <div class="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-accent font-semibold">
         <span class="inline-block w-2 h-2 rounded-full bg-accent animate-shimmer"></span>
-        <span>{{ paused ? "已暂停" : "正在唱" }}</span>
+        <span>{{ paused ? bi("已暂停", "Paused") : bi("正在唱", "Now Playing") }}</span>
       </div>
       <div class="text-4xl font-bold leading-tight truncate">{{ song.title }}</div>
       <div class="text-xl text-white/70 truncate">
@@ -126,19 +127,19 @@ defineExpose({ song, vocalChannel });
 
       <div class="flex items-center gap-3 text-xs text-muted pt-1">
         <span class="px-2 py-0.5 rounded-md bg-panel">
-          {{ isOnline ? (vocalReduce ? "消音伴奏" : "原唱/在线") : `当前 ${channelLabel(vocalChannel)}` }}
+          {{ isOnline ? (vocalReduce ? bi("消音伴奏", "Vocal Reduced") : bi("原唱/在线", "Original / Online")) : `${bi("当前", "Ch:")} ${channelLabel(vocalChannel)}` }}
         </span>
         <span class="px-2 py-0.5 rounded-md bg-panel font-mono">
           Key {{ pitch > 0 ? `+${pitch}` : pitch }}
         </span>
-        <span v-if="!isOnline">原唱在 {{ song.vocal_channel }}</span>
+        <span v-if="!isOnline">{{ bi("原唱在", "Vocals:") }} {{ song.vocal_channel }}</span>
       </div>
     </div>
 
     <div v-else class="text-center py-8 space-y-3">
       <div class="text-7xl">🎤</div>
-      <div class="text-xl font-medium">没人在唱</div>
-      <div class="text-sm text-muted">扫右边二维码点首歌开嗓</div>
+      <div class="text-xl font-medium">{{ bi("没人在唱", "Nothing Playing") }}</div>
+      <div class="text-sm text-muted">{{ bi("扫右边二维码点首歌开嗓", "Scan the QR code to queue a song") }}</div>
     </div>
   </div>
 
@@ -153,7 +154,7 @@ defineExpose({ song, vocalChannel });
           <span class="eq-bar"></span>
         </span>
         <span class="text-gradient-brand">
-          {{ paused ? "已暂停" : "正在唱" }}
+          {{ paused ? bi("已暂停", "Paused") : bi("正在唱", "Now Playing") }}
         </span>
       </div>
       <div class="text-2xl font-bold truncate leading-tight tracking-tight">
@@ -181,13 +182,13 @@ defineExpose({ song, vocalChannel });
       <div class="text-xs text-white/45 flex items-center gap-2">
         <span class="px-2 py-0.5 rounded-full text-[10px]"
               style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08)">
-          {{ isOnline ? (vocalReduce ? "消音伴奏" : "原唱/在线") : `当前 ${channelLabel(vocalChannel)}` }}
+          {{ isOnline ? (vocalReduce ? bi("消音伴奏", "Vocal Reduced") : bi("原唱/在线", "Original / Online")) : `${bi("当前", "Ch:")} ${channelLabel(vocalChannel)}` }}
         </span>
         <span class="px-2 py-0.5 rounded-full text-[10px] font-mono"
               style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08)">
           Key {{ pitch > 0 ? `+${pitch}` : pitch }}
         </span>
-        <span v-if="!isOnline">原唱在 {{ song.vocal_channel }}</span>
+        <span v-if="!isOnline">{{ bi("原唱在", "Vocals:") }} {{ song.vocal_channel }}</span>
       </div>
     </div>
     <div v-else class="text-center py-6 space-y-3">
@@ -207,8 +208,8 @@ defineExpose({ song, vocalChannel });
           style="background: linear-gradient(135deg, #ff2e6b, #d946ef)"
         ></div>
       </div>
-      <div class="text-base font-medium text-white/85">空闲中</div>
-      <div class="text-xs text-white/45">点首歌开嗓</div>
+      <div class="text-base font-medium text-white/85">{{ bi("空闲中", "Idle") }}</div>
+      <div class="text-xs text-white/45">{{ bi("点首歌开嗓", "Queue a song to start singing") }}</div>
     </div>
   </div>
 </template>

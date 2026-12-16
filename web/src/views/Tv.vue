@@ -7,6 +7,7 @@ import QueueList from "../components/QueueList.vue";
 import OnlineList from "../components/OnlineList.vue";
 import ReactionFxCanvas from "../components/ReactionFxCanvas.vue";
 import { playReactionSfx, unlockSfxContext } from "../lib/sfx";
+import { bi } from "../lib/i18n";
 
 type LyricLine = { time: number; text: string };
 type WebCmd =
@@ -65,19 +66,31 @@ const aiStatus = ref<AiStatus | null>(null);
 const audioLayout = ref<"unknown" | "stereo" | "dual-L" | "dual-R">("unknown");
 const needsUserUnlock = ref(false);
 const currentHost = typeof window !== "undefined" ? window.location.host : "localhost:8080";
-const browserAutoplayHint = (() => {
+const browserAutoplayHint = computed(() => {
   if (typeof navigator === "undefined") {
-    return "可在浏览器站点权限中允许自动播放声音，以后点歌即可自动开唱";
+    return bi(
+      "可在浏览器站点权限中允许自动播放声音，以后点歌即可自动开唱",
+      "Allow audio autoplay in browser site permissions so future songs start automatically.",
+    );
   }
   const ua = navigator.userAgent;
   if (/Safari/i.test(ua) && !/Chrome|Chromium|Edg|Firefox|OPR/i.test(ua)) {
-    return "可在 Safari「设置 → 网站 → 自动播放」将该站点设为“允许所有自动播放”，以后全用手机即可自动开唱";
+    return bi(
+      "可在 Safari「设置 → 网站 → 自动播放」将该站点设为“允许所有自动播放”，以后全用手机即可自动开唱",
+      "In Safari Settings → Websites → Auto-Play, set this site to Allow All Auto-Play so guests can control everything from their phones.",
+    );
   }
   if (/Firefox/i.test(ua)) {
-    return "可在 Firefox 地址栏左侧权限图标中将「自动播放」设为允许音频与视频，以后全用手机即可自动开唱";
+    return bi(
+      "可在 Firefox 地址栏左侧权限图标中将「自动播放」设为允许音频与视频，以后全用手机即可自动开唱",
+      "Click the permission icon in Firefox's address bar and allow Audio and Video autoplay.",
+    );
   }
-  return "可在浏览器地址栏左侧「网站设置 → 声音」将本站点设为允许，以后全用手机即可自动开唱";
-})();
+  return bi(
+    "可在浏览器地址栏左侧「网站设置 → 声音」将本站点设为允许，以后全用手机即可自动开唱",
+    "In your browser's address-bar Site Settings → Sound, set this site to Allow so guests can control everything from their phones.",
+  );
+});
 const audioNeedsResume = ref(false);
 const videoLoading = ref(false);
 const videoErrorMsg = ref("");
@@ -208,15 +221,15 @@ let scoreTimer: ReturnType<typeof setTimeout> | null = null;
 let comboTimer: ReturnType<typeof setTimeout> | null = null;
 let edgeGlowTimer: ReturnType<typeof setTimeout> | null = null;
 
-const REACTION_CHOICES = [
-  { kind: "clap", emoji: "👏", label: "鼓掌" },
-  { kind: "flower", emoji: "🌸", label: "撒花" },
-  { kind: "cheer", emoji: "🎉", label: "喝彩" },
-  { kind: "fire", emoji: "🔥", label: "666" },
-  { kind: "heart", emoji: "❤️", label: "比心" },
-  { kind: "cheers", emoji: "🥂", label: "干杯" },
-  { kind: "laugh", emoji: "😂", label: "哈哈" },
-] as const;
+const REACTION_CHOICES = computed(() => [
+  { kind: "clap", emoji: "👏", label: bi("鼓掌", "Clap") },
+  { kind: "flower", emoji: "🌸", label: bi("撒花", "Petals") },
+  { kind: "cheer", emoji: "🎉", label: bi("喝彩", "Cheer") },
+  { kind: "fire", emoji: "🔥", label: bi("666", "Fire") },
+  { kind: "heart", emoji: "❤️", label: bi("比心", "Love") },
+  { kind: "cheers", emoji: "🥂", label: bi("干杯", "Cheers") },
+  { kind: "laugh", emoji: "😂", label: bi("哈哈", "Haha") },
+]);
 
 const REACTION_EDGE_GLOWS: Record<string, string> = {
   fire: "inset 0 0 90px rgba(255, 85, 0, 0.55), inset 0 0 28px rgba(251, 191, 36, 0.45)",
@@ -867,7 +880,10 @@ async function startStreamPlayback(song: Song, url: string) {
     if (name === "NotAllowedError") {
       needsUserUnlock.value = true;
     } else if (!videoErrorMsg.value) {
-      videoErrorMsg.value = `《${song.title}》无法播放，可点击切歌或重试`;
+      videoErrorMsg.value = bi(
+        `《${song.title}》无法播放，可点击切歌或重试`,
+        `Unable to play "${song.title}". Skip or retry.`,
+      );
     }
   }
   flashBanner();
@@ -1441,7 +1457,7 @@ const activeLyricIdx = computed(() => {
 const currentLyricText = computed(() => {
   if (lyricsLines.value.length === 0) return "";
   if (activeLyricIdx.value < 0) {
-    return `♪ 前奏中 · 首句：${lyricsLines.value[0].text}`;
+    return `${bi("♪ 前奏中 · 首句：", "♪ Intro · Next: ")}${lyricsLines.value[0].text}`;
   }
   return lyricsLines.value[activeLyricIdx.value].text;
 });
@@ -1501,12 +1517,20 @@ const vocalActive = computed(() => {
 });
 
 const vocalLabel = computed(() => {
-  if (!currentSong.value) return "原唱/伴奏";
+  if (!currentSong.value) return bi("原唱/伴奏", "Vocals / Inst");
   if (audioLayout.value === "dual-L" || audioLayout.value === "dual-R") {
-    return vocalActive.value ? "伴唱中 (点回原唱)" : "原唱 (切伴唱)";
+    return vocalActive.value
+      ? bi("伴唱中 (点回原唱)", "Inst Active (Tap for Vocals)")
+      : bi("原唱 (切伴唱)", "Vocals (Tap for Inst)");
   }
-  if (isOnline.value) return vocalReduce.value ? "⚡ 实时消音中 (点回原唱)" : "原唱 (⚡开实时消音)";
-  return channel.value === currentSong.value.vocal_channel ? "原唱 (切伴唱)" : "伴唱 (切原唱)";
+  if (isOnline.value) {
+    return vocalReduce.value
+      ? bi("⚡ 实时消音中 (点回原唱)", "⚡ Vocal Cut On (Tap for Orig)")
+      : bi("原唱 (⚡开实时消音)", "Original (⚡Cut Vocals)");
+  }
+  return channel.value === currentSong.value.vocal_channel
+    ? bi("原唱 (切伴唱)", "Vocals (Tap for Inst)")
+    : bi("伴唱 (切原唱)", "Inst (Tap for Vocals)");
 });
 
 function fmtTime(s: number): string {
@@ -1703,7 +1727,7 @@ onUnmounted(() => {
             class="px-4 py-2 rounded-full text-xs text-white/85 backdrop-blur-md"
             style="background: rgba(10,10,18,0.72); border: 1px solid rgba(255,255,255,0.12)"
           >
-            正在缓冲视频...
+            {{ bi("正在缓冲视频...", "Buffering video...") }}
           </div>
         </div>
 
@@ -1730,9 +1754,9 @@ onUnmounted(() => {
               style="background: linear-gradient(135deg, #ff2e6b, #d946ef)"
             ></div>
           </div>
-          <h2 class="text-2xl font-bold tracking-tight">准备开唱</h2>
+          <h2 class="text-2xl font-bold tracking-tight">{{ bi("准备开唱", "Ready to Sing") }}</h2>
           <p class="text-sm text-white/55 mt-2 max-w-md">
-            用手机扫描右侧二维码点歌，或在右侧“直接搜歌”里选一首新歌开始播放
+            {{ bi("用手机扫描右侧二维码点歌，或在右侧“直接搜歌”里选一首新歌开始播放", "Scan the QR code on the right with your phone, or pick a song from Search.") }}
           </p>
         </div>
 
@@ -1742,7 +1766,7 @@ onUnmounted(() => {
           class="pointer-events-none absolute top-4 left-4 px-3.5 py-1.5 rounded-full text-xs text-white/85 backdrop-blur-md z-10"
           style="background: rgba(10,10,18,0.65); border: 1px solid rgba(255,255,255,0.12)"
         >
-          🎵 暖场轮播中 · 手机点歌立即开唱
+          🎵 {{ bi("暖场轮播中 · 手机点歌立即开唱", "Idle Radio · Queue any song to start") }}
         </div>
 
         <!-- Subtle top-left song banner (auto-fades out so video stays clear) -->
@@ -1757,16 +1781,16 @@ onUnmounted(() => {
           style="background: rgba(10,10,18,0.68); border: 1px solid rgba(255,255,255,0.12)"
         >
           <div class="text-sm font-semibold truncate flex items-center gap-2">
-            <span class="truncate">正在唱：{{ currentSong.title }}</span>
+            <span class="truncate">{{ bi("正在唱：", "Now Playing: ") }}{{ currentSong.title }}</span>
             <span
               v-if="addedBy && !addedBy.startsWith('c-')"
               class="text-[11px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/35 shrink-0"
             >
-              {{ addedBy }} 点
+              {{ addedBy }}{{ bi(" 点", "") }}
             </span>
           </div>
           <div v-if="nextSong" class="text-xs text-white/60 truncate">
-            下一首：{{ nextSong.song.title }}<span v-if="nextSong.added_by && !nextSong.added_by.startsWith('c-')">（{{ nextSong.added_by }}）</span>
+            {{ bi("下一首：", "Up Next: ") }}{{ nextSong.song.title }}<span v-if="nextSong.added_by && !nextSong.added_by.startsWith('c-')">（{{ nextSong.added_by }}）</span>
           </div>
         </div>
 
@@ -1800,10 +1824,10 @@ onUnmounted(() => {
             "
           >
             <div class="text-xs uppercase tracking-widest text-amber-300/90 font-semibold">
-              演唱评分
+              {{ bi("演唱评分", "Performance Score") }}
             </div>
             <div class="text-5xl font-black tracking-tight mt-1 text-gradient-brand">
-              {{ scoreOverlay.rank }} · {{ scoreOverlay.score }}分
+              {{ scoreOverlay.rank }} · {{ scoreOverlay.score }}{{ bi("分", " pts") }}
             </div>
             <div class="text-sm font-semibold text-white mt-2 truncate">
               {{ scoreOverlay.title }}
@@ -1835,7 +1859,7 @@ onUnmounted(() => {
               x{{ reactionCombo.count }}
             </span>
             <span class="text-xs font-bold text-amber-100 uppercase tracking-wider">
-              {{ reactionCombo.count >= 8 ? "超神氛围!!" : reactionCombo.count >= 5 ? "全场狂热!" : "连击!" }}
+              {{ reactionCombo.count >= 8 ? bi("超神氛围!!", "LEGENDARY!!") : reactionCombo.count >= 5 ? bi("全场狂热!", "ON FIRE!") : bi("连击!", "COMBO!") }}
             </span>
           </div>
 
@@ -1869,7 +1893,7 @@ onUnmounted(() => {
             :src="qrDataUrl"
             class="w-32 h-32 md:w-36 md:h-36 rounded-xl bg-white p-1.5 block"
           />
-          <div class="text-xs font-medium text-white/85 mt-1.5">扫码点歌</div>
+          <div class="text-xs font-medium text-white/85 mt-1.5">{{ bi("扫码点歌", "Scan to Sing") }}</div>
         </div>
 
         <!-- Synced Lyrics / Custom Teleprompter Overlay (bottom safe area, unobstructed) -->
@@ -1905,7 +1929,7 @@ onUnmounted(() => {
             style="background: rgba(5,5,12,0.72); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.12)"
           >
             <div class="text-[11px] font-medium text-cyan-300/80 mb-1">
-              {{ customActive ? "📝 手机投屏提词板" : "📄 纯文本歌词提词" }} · {{ activePlainIdx + 1 }}/{{ customPlainLines.length }}
+              {{ customActive ? bi("📝 手机投屏提词板", "📝 Cast Lyrics") : bi("📄 纯文本歌词提词", "📄 Plain Lyrics") }} · {{ activePlainIdx + 1 }}/{{ customPlainLines.length }}
             </div>
             <div
               v-for="row in visiblePlainWindow"
@@ -1930,7 +1954,7 @@ onUnmounted(() => {
             class="inline-block px-3.5 py-1 rounded-full text-xs text-white/65"
             style="background: rgba(5,5,12,0.55)"
           >
-            暂无匹配时间轴歌词（可用手机搜词或贴歌词投屏）
+            {{ bi("暂无匹配时间轴歌词（可用手机搜词或贴歌词投屏）", "No synced lyrics found (use phone remote to search or paste)") }}
           </div>
         </div>
 
@@ -1947,12 +1971,12 @@ onUnmounted(() => {
           >
             {{
               needsUserUnlock
-                ? `▶ 点击解锁声音并播放《${currentSong.title}》`
-                : `🔊 浏览器暂停了音频，点击恢复声音`
+                ? bi(`▶ 点击解锁声音并播放《${currentSong.title}》`, `▶ Click to Unlock Audio & Play "${currentSong.title}"`)
+                : bi("🔊 浏览器暂停了音频，点击恢复声音", "🔊 Browser paused audio — click to resume")
             }}
           </button>
           <p class="text-xs text-white/60 max-w-md leading-relaxed">
-            由于浏览器安全策略，新开/刷新页面后需在页面点一次才能出声（<span class="text-white/85 font-mono">{{ currentHost }}</span>）；<br />
+            {{ bi("由于浏览器安全策略，新开/刷新页面后需在页面点一次才能出声", "Browser autoplay policy requires one click after opening or refreshing") }}（<span class="text-white/85 font-mono">{{ currentHost }}</span>）<br />
             {{ browserAutoplayHint }}
           </p>
         </div>
@@ -1963,7 +1987,7 @@ onUnmounted(() => {
           class="absolute inset-x-6 top-16 mx-auto max-w-md px-4 py-2.5 rounded-xl bg-rose-950/90 border border-rose-500/40 text-xs text-rose-100 flex items-center justify-between gap-3 z-20"
         >
           <span class="truncate">{{ videoErrorMsg }}</span>
-          <button class="shrink-0 underline" @click="doSkip">切下一首</button>
+          <button class="shrink-0 underline" @click="doSkip">{{ bi("切下一首", "Skip") }}</button>
         </div>
 
         <!-- FULLSCREEN-ONLY sleek widescreen glass dock (auto-hides after 3.2s idle) -->
@@ -2012,7 +2036,7 @@ onUnmounted(() => {
                 :disabled="!currentSong"
                 @click="togglePause"
               >
-                {{ paused ? "▶ 继续" : "⏸ 暂停" }}
+                {{ paused ? bi("▶ 继续", "▶ Play") : bi("⏸ 暂停", "⏸ Pause") }}
               </button>
               <button
                 type="button"
@@ -2020,14 +2044,14 @@ onUnmounted(() => {
                 :disabled="!currentSong"
                 @click="doReplay"
               >
-                ↻ 重唱
+                ↻ {{ bi("重唱", "Replay") }}
               </button>
               <button
                 type="button"
                 class="whitespace-nowrap shrink-0 px-2.5 py-1.5 rounded-full text-xs text-white/85 bg-white/10 hover:bg-white/20"
                 @click="doSkip"
               >
-                ⏭ 切歌
+                ⏭ {{ bi("切歌", "Skip") }}
               </button>
               <button
                 type="button"
@@ -2052,7 +2076,7 @@ onUnmounted(() => {
                   :disabled="!currentSong"
                   @click="setAudioChannel(ch)"
                 >
-                  {{ ch === 'both' ? '双' : ch === 'L' ? '左' : '右' }}
+                  {{ ch === 'both' ? bi('双', 'ST') : ch === 'L' ? bi('左', 'L') : bi('右', 'R') }}
                 </button>
               </div>
               <div class="inline-flex items-center rounded-full bg-white/10 p-0.5 text-[11px] shrink-0">
@@ -2068,11 +2092,11 @@ onUnmounted(() => {
                   type="button"
                   class="whitespace-nowrap px-1.5 py-1 font-mono tabular-nums"
                   :class="pitch !== 0 ? 'text-cyan-300 font-semibold' : 'text-white/70'"
-                  title="重置原调"
+                  :title="bi('重置原调', 'Reset key')"
                   :disabled="!currentSong"
                   @click="doResetPitch"
                 >
-                  {{ pitch === 0 ? "原调" : (pitch > 0 ? `+${pitch}` : pitch) }}
+                  {{ pitch === 0 ? bi("原调", "Key 0") : (pitch > 0 ? `+${pitch}` : pitch) }}
                 </button>
                 <button
                   type="button"
@@ -2090,7 +2114,7 @@ onUnmounted(() => {
                   :class="showLyrics ? 'bg-cyan-500/30 text-cyan-200 font-semibold' : 'text-white/55'"
                   @click="doToggleLyrics"
                 >
-                  词
+                  {{ bi("词", "Lyrics") }}
                 </button>
                 <template v-if="showLyrics && lyricsLines.length">
                   <button
@@ -2148,7 +2172,7 @@ onUnmounted(() => {
                 class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-white bg-white/15 hover:bg-white/25"
                 @click="setFullscreen(false)"
               >
-                退出全屏
+                {{ bi("退出全屏", "Exit Full") }}
               </button>
             </div>
           </div>
@@ -2162,7 +2186,7 @@ onUnmounted(() => {
                 :class="vocalReduceLevel === 'gentle' ? 'bg-amber-500/20 text-amber-200 border border-amber-400/35' : 'bg-rose-500/20 text-rose-200 border border-rose-400/35'"
                 @click="toggleVocalReduceLevel"
               >
-                {{ vocalReduceLevel === "gentle" ? "🎵 伴奏保真" : "🔇 深度消音" }}
+                {{ vocalReduceLevel === "gentle" ? bi("🎵 伴奏保真", "🎵 Gentle") : bi("🔇 深度消音", "🔇 Deep") }}
               </button>
               <button
                 type="button"
@@ -2170,7 +2194,7 @@ onUnmounted(() => {
                 :class="autoAccompaniment ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40' : 'text-white/65 bg-white/5 border border-white/10 hover:text-white'"
                 @click="toggleAutoAccomp"
               >
-                {{ autoAccompaniment ? "✓ 自动伴奏" : "自动伴奏" }}
+                {{ autoAccompaniment ? bi("✓ 自动伴奏", "✓ Auto Inst") : bi("自动伴奏", "Auto Inst") }}
               </button>
               <button
                 type="button"
@@ -2178,14 +2202,14 @@ onUnmounted(() => {
                 :class="idleFiller ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/40' : 'text-white/65 bg-white/5 border border-white/10 hover:text-white'"
                 @click="toggleIdleFiller"
               >
-                {{ idleFiller ? "✓ 暖场轮播" : "暖场" }}
+                {{ idleFiller ? bi("✓ 暖场轮播", "✓ Idle Radio") : bi("暖场", "Radio") }}
               </button>
               <div
                 v-if="currentSong"
                 class="inline-flex items-center rounded-full bg-white/10 p-0.5 text-[11px] shrink-0"
-                title="让视频画面（包括视频自带字幕）提前音乐出现，非 KTV 版歌词 MV 也能提前看词开唱"
+                :title="bi('让视频画面（包括视频自带字幕）提前音乐出现，非 KTV 版字幕 MV 也能提前看词开唱', 'Show video frames & burned-in subtitles ahead of audio')"
               >
-                <span class="px-1.5 text-white/70">🎬 画面提前</span>
+                <span class="px-1.5 text-white/70">🎬 {{ bi("画面提前", "Video Lead") }}</span>
                 <button
                   type="button"
                   class="px-1.5 py-0.5 text-white/75 hover:text-white disabled:opacity-35"
@@ -2218,7 +2242,7 @@ onUnmounted(() => {
                 class="whitespace-nowrap px-2.5 py-1 rounded-full text-white/85 bg-white/10 hover:bg-white/20 border border-white/15"
                 @click="reactionBarOpen = !reactionBarOpen"
               >
-                🎉 互动 / 弹幕
+                🎉 {{ bi("互动 / 弹幕", "React / Chat") }}
               </button>
               <div
                 v-if="reactionBarOpen"
@@ -2242,7 +2266,7 @@ onUnmounted(() => {
                     v-model="danmakuInput"
                     type="text"
                     maxlength="48"
-                    placeholder="发句弹幕..."
+                    :placeholder="bi('发句弹幕...', 'Send comment...')"
                     class="flex-1 min-w-0 px-2.5 py-1 rounded-full text-[11px] bg-white/10 border border-white/15 text-white placeholder-white/45 focus:outline-none focus:border-cyan-400/50"
                     @keyup.enter="sendTvDanmaku"
                   />
@@ -2251,7 +2275,7 @@ onUnmounted(() => {
                     class="px-2.5 py-1 rounded-full text-[11px] bg-accent/80 text-white shrink-0"
                     @click="sendTvDanmaku"
                   >
-                    发送
+                    {{ bi("发送", "Send") }}
                   </button>
                 </div>
               </div>
@@ -2297,7 +2321,7 @@ onUnmounted(() => {
               :disabled="!currentSong"
               @click="togglePause"
             >
-              {{ paused ? "▶ 继续" : "⏸ 暂停" }}
+              {{ paused ? bi("▶ 继续", "▶ Play") : bi("⏸ 暂停", "⏸ Pause") }}
             </button>
             <button
               type="button"
@@ -2305,14 +2329,14 @@ onUnmounted(() => {
               :disabled="!currentSong"
               @click="doReplay"
             >
-              ↻ 重唱
+              ↻ {{ bi("重唱", "Replay") }}
             </button>
             <button
               type="button"
               class="px-3 py-1.5 rounded-full text-xs font-medium text-white/85 bg-white/5 hover:bg-white/10 border border-white/10"
               @click="doSkip"
             >
-              ⏭ 切歌
+              ⏭ {{ bi("切歌", "Skip") }}
             </button>
             <button
               type="button"
@@ -2344,7 +2368,7 @@ onUnmounted(() => {
                 :disabled="!currentSong"
                 @click="setAudioChannel(ch)"
               >
-                {{ ch === "both" ? "双声道" : ch === "L" ? "左声道" : "右声道" }}
+                {{ ch === "both" ? bi("双声道", "Stereo") : ch === "L" ? bi("左声道", "Left") : bi("右声道", "Right") }}
               </button>
             </div>
 
@@ -2391,7 +2415,7 @@ onUnmounted(() => {
                 :class="showLyrics ? 'text-cyan-200 bg-cyan-500/20 border border-cyan-400/35' : 'text-white/55 bg-white/5 border border-white/10'"
                 @click="doToggleLyrics"
               >
-                词 {{ lyricsLines.length ? `(${lyricsLines.length})` : "" }}
+                {{ bi("词", "Lyrics") }} {{ lyricsLines.length ? `(${lyricsLines.length})` : "" }}
               </button>
               <div
                 v-if="currentSong && lyricsLines.length"
@@ -2447,7 +2471,7 @@ onUnmounted(() => {
                 :title="`当前匹配：${lyricsMatchedLabel || '默认'}（点击切换下一版）`"
                 @click="doCycleLyricsCandidate"
               >
-                换歌词 ({{ lyricsCandIdx + 1 }}/{{ lyricsCandidates.length }})
+                {{ bi("换歌词", "Ver") }} ({{ lyricsCandIdx + 1 }}/{{ lyricsCandidates.length }})
               </button>
               <button
                 v-if="currentSong"
@@ -2455,13 +2479,13 @@ onUnmounted(() => {
                 class="px-2 py-1 rounded-full text-[11px] text-white/70 hover:text-white bg-white/5 border border-white/10"
                 @click="lyricsSearchOpen = !lyricsSearchOpen"
               >
-                搜词
+                {{ bi("搜词", "Find") }}
               </button>
               <div v-if="lyricsSearchOpen && currentSong" class="flex items-center gap-1">
                 <input
                   v-model="lyricsQuery"
                   type="text"
-                  placeholder="输歌名重搜歌词"
+                  :placeholder="bi('输歌名重搜歌词', 'Search lyrics...')"
                   class="w-36 px-2.5 py-1 rounded-full text-[11px] bg-white/10 border border-white/15 text-white placeholder-white/45 focus:outline-none focus:border-cyan-400/50"
                   @keyup.enter="doManualLyricsSearch"
                 />
@@ -2470,7 +2494,7 @@ onUnmounted(() => {
                   class="px-2.5 py-1 rounded-full text-[11px] bg-cyan-500/25 text-cyan-200 border border-cyan-400/35"
                   @click="doManualLyricsSearch"
                 >
-                  匹配
+                  {{ bi("匹配", "Go") }}
                 </button>
               </div>
             </div>
@@ -2484,33 +2508,33 @@ onUnmounted(() => {
               title="开启后每次切新歌自动切为伴奏/消音"
               @click="toggleAutoAccomp"
             >
-              {{ autoAccompaniment ? "✓ 自动伴奏" : "自动伴奏" }}
+              {{ autoAccompaniment ? bi("✓ 自动伴奏", "✓ Auto Inst") : bi("自动伴奏", "Auto Inst") }}
             </button>
             <button
               type="button"
               class="px-2.5 py-1.5 rounded-full text-[11px] transition-all"
               :class="vocalReduceLevel === 'gentle' ? 'bg-amber-500/20 text-amber-200 border border-amber-400/35' : 'bg-rose-500/20 text-rose-200 border border-rose-400/35'"
-              title="伴奏保真：尽量完整保留伴奏和乐器，留一点轻度导唱感；深度消音：尽可能消掉原唱"
+              :title="bi('伴奏保真：尽量完整保留伴奏和乐器；深度消音：尽可能消掉原唱', 'Gentle keeps rich instruments; Deep cuts vocals harder')"
               @click="toggleVocalReduceLevel"
             >
-              {{ vocalReduceLevel === "gentle" ? "🎵 伴奏保真" : "🔇 深度消音" }}
+              {{ vocalReduceLevel === "gentle" ? bi("🎵 伴奏保真", "🎵 Gentle") : bi("🔇 深度消音", "🔇 Deep") }}
             </button>
             <button
               type="button"
               class="px-2.5 py-1.5 rounded-full text-[11px] transition-all"
               :class="idleFiller ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/40' : 'text-white/65 bg-white/5 border border-white/10 hover:text-white'"
-              title="无人点歌时随机播放已缓存MV暖场"
+              :title="bi('无人点歌时随机播放已缓存MV暖场', 'Play cached MVs automatically when queue is empty')"
               @click="toggleIdleFiller"
             >
-              {{ idleFiller ? "✓ 暖场轮播" : "暖场" }}
+              {{ idleFiller ? bi("✓ 暖场轮播", "✓ Idle Radio") : bi("暖场", "Radio") }}
             </button>
             <div
               v-if="currentSong"
               class="inline-flex items-center rounded-full p-0.5 text-[11px]"
               style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09)"
-              title="让视频画面与自带字幕提前于声音播放，非 KTV 字幕视频也能提前提词"
+              :title="bi('让视频画面与自带字幕提前于声音播放，非 KTV 字幕视频也能提前提词', 'Show video & burned-in subtitles ahead of audio')"
             >
-              <span class="px-2 text-white/70">🎬 画面提前</span>
+              <span class="px-2 text-white/70">🎬 {{ bi("画面提前", "Video Lead") }}</span>
               <button
                 type="button"
                 class="px-1.5 py-1 rounded-full text-white/75 hover:text-white disabled:opacity-35"
@@ -2544,7 +2568,7 @@ onUnmounted(() => {
                 title="气氛互动与弹幕"
                 @click="reactionBarOpen = !reactionBarOpen"
               >
-                🎉 互动
+                🎉 {{ bi("互动", "React") }}
               </button>
               <div
                 v-if="reactionBarOpen"
@@ -2568,7 +2592,7 @@ onUnmounted(() => {
                     v-model="danmakuInput"
                     type="text"
                     maxlength="48"
-                    placeholder="发句弹幕到大屏"
+                    :placeholder="bi('发句弹幕到大屏', 'Send TV bullet comment')"
                     class="flex-1 min-w-0 px-2.5 py-1 rounded-full text-[11px] bg-white/10 border border-white/15 text-white placeholder-white/45 focus:outline-none"
                     @keyup.enter="sendTvDanmaku"
                   />
@@ -2577,7 +2601,7 @@ onUnmounted(() => {
                     class="px-2.5 py-1 rounded-full text-[11px] bg-accent/80 text-white shrink-0"
                     @click="sendTvDanmaku"
                   >
-                    发送
+                    {{ bi("发送", "Send") }}
                   </button>
                 </div>
               </div>
@@ -2599,14 +2623,14 @@ onUnmounted(() => {
               class="px-3 py-1.5 rounded-full text-xs text-white/80 bg-white/5 hover:bg-white/10 border border-white/10"
               @click="sidebarOpen = !sidebarOpen"
             >
-              {{ sidebarOpen ? "◧ 收起侧栏" : "◨ 展开点歌" }}
+              {{ sidebarOpen ? bi("◧ 收起侧栏", "◧ Hide Panel") : bi("◨ 展开点歌", "◨ Show Panel") }}
             </button>
             <button
               type="button"
               class="btn-primary px-4 py-1.5 text-xs font-semibold"
               @click="setFullscreen(true)"
             >
-              ⛶ 全屏投电视
+              ⛶ {{ bi("全屏投电视", "Fullscreen TV") }}
             </button>
           </div>
         </div>
@@ -2628,7 +2652,7 @@ onUnmounted(() => {
           :class="sideTab === 'qr' ? 'bg-accent text-white shadow-glow' : 'text-white/60 hover:text-white'"
           @click="sideTab = 'qr'"
         >
-          📱 扫码 &amp; 已点 ({{ queueItems.length }})
+          📱 {{ bi("扫码 & 已点", "QR & Queue") }} ({{ queueItems.length }})
         </button>
         <button
           type="button"
@@ -2636,7 +2660,7 @@ onUnmounted(() => {
           :class="sideTab === 'search' ? 'bg-accent text-white shadow-glow' : 'text-white/60 hover:text-white'"
           @click="sideTab = 'search'"
         >
-          🌐 电脑直接搜歌
+          🌐 {{ bi("电脑直接搜歌", "Search Songs") }}
         </button>
       </div>
 
@@ -2646,7 +2670,7 @@ onUnmounted(() => {
       >
         <QrPanel size="compact" />
         <div class="card p-3.5 flex-1 min-h-0 overflow-y-auto">
-          <h3 class="h-section mb-2.5">已点队列</h3>
+          <h3 class="h-section mb-2.5">{{ bi("已点队列", "Up Next") }}</h3>
           <QueueList variant="full" />
         </div>
       </div>

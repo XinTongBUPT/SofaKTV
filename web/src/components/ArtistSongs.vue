@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
 import { api, type Song } from "../lib/api";
+import { bi } from "../lib/i18n";
 
 const props = defineProps<{
   artist: string;
@@ -102,29 +103,29 @@ async function add(s: Song, top: boolean) {
     <div class="flex items-baseline justify-between gap-3 flex-wrap">
       <h3 class="text-lg font-semibold">
         <span>{{ artist }}</span>
-        <span class="text-sm text-muted ml-2">{{ total }} 首</span>
+        <span class="text-sm text-muted ml-2">{{ total }} {{ bi("首", "songs") }}</span>
       </h3>
       <div class="flex items-center gap-2">
         <select
           v-model="sortMode"
           class="bg-elevated border border-border rounded-lg px-2.5 py-1.5 text-xs text-white/90 outline-none focus:ring-2 focus:ring-accent"
-          title="排序"
+          :title="bi('排序', 'Sort')"
         >
-          <option value="default">默认（标题）</option>
-          <option value="pinyin">拼音</option>
-          <option value="chars">字数（短→长）</option>
-          <option value="year">年代（新→老）</option>
+          <option value="default">{{ bi("默认（标题）", "Default (Title)") }}</option>
+          <option value="pinyin">{{ bi("拼音", "A-Z") }}</option>
+          <option value="chars">{{ bi("字数（短→长）", "Length") }}</option>
+          <option value="year">{{ bi("年代（新→老）", "Year (Newest)") }}</option>
         </select>
         <input
           v-model="filter"
           class="input !py-1.5 !px-3 text-sm w-40 lg:w-48"
-          placeholder="过滤..."
+          :placeholder="bi('过滤...', 'Filter...')"
           spellcheck="false"
         />
       </div>
     </div>
 
-    <div v-if="loading" class="text-sm text-muted">加载中...</div>
+    <div v-if="loading" class="text-sm text-muted">{{ bi("加载中...", "Loading...") }}</div>
 
     <ul
       v-if="sorted.length"
@@ -159,13 +160,13 @@ async function add(s: Song, top: boolean) {
             :disabled="queuedIds.has(s.id)"
             @click="add(s, false)"
           >
-            {{ queuedIds.has(s.id) ? "已点" : "点歌" }}
+            {{ queuedIds.has(s.id) ? bi("已点", "Queued") : bi("点歌", "Sing") }}
           </button>
           <button
             class="btn-ghost text-xs px-2 py-1"
             :disabled="queuedIds.has(s.id)"
             @click="add(s, true)"
-            title="插到下一首"
+            :title="bi('插到下一首', 'Play next')"
           >
             ↑
           </button>
@@ -177,10 +178,10 @@ async function add(s: Song, top: boolean) {
       v-else-if="!loading && filter"
       class="text-sm text-muted text-center py-4"
     >
-      该歌手没有匹配 "{{ filter }}" 的歌
+      {{ bi(`该歌手没有匹配 "${filter}" 的歌`, `No songs matching "${filter}"`) }}
     </div>
     <div v-else-if="!loading" class="text-sm text-muted text-center py-4">
-      该歌手暂无歌曲
+      {{ bi("该歌手暂无歌曲", "No songs for this artist") }}
     </div>
   </div>
 </template>

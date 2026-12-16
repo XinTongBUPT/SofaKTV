@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Song } from "../lib/api";
 import { artistColor } from "../lib/artist-color";
+import { bi } from "../lib/i18n";
 
 defineProps<{
   song: Song;
@@ -94,8 +95,8 @@ function initialFor(s: string): string {
       <div class="flex items-center gap-1.5 shrink-0">
         <button
           v-if="song.cached && song.cloud_path?.startsWith('online://')"
-          aria-label="删除缓存"
-          title="删除这个缓存版本"
+          :aria-label="bi('删除缓存', 'Delete cache')"
+          :title="bi('删除这个缓存版本', 'Delete cached file')"
           class="w-8 h-8 rounded-full grid place-items-center text-xs text-white/45 hover:text-rose-300 transition-colors"
           style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06)"
           @click="onDeleteCache(song)"
@@ -104,7 +105,7 @@ function initialFor(s: string): string {
         </button>
         <button
           v-if="!queued"
-          aria-label="置顶"
+          :aria-label="bi('置顶', 'Play next')"
           class="w-9 h-9 rounded-full grid place-items-center text-white/70 hover:text-white transition-colors"
           style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08)"
           @click="onTop(song)"
@@ -123,7 +124,7 @@ function initialFor(s: string): string {
           :disabled="queued"
           @click="onQueue(song)"
         >
-          {{ queued ? "已点" : "点歌" }}
+          {{ queued ? bi("已点", "Queued") : bi("点歌", "Sing") }}
         </button>
       </div>
     </div>
@@ -170,14 +171,14 @@ function initialFor(s: string): string {
         :disabled="queued"
         @click="onQueue(song)"
       >
-        {{ queued ? "已点" : "点歌" }}
+        {{ queued ? bi("已点", "Queued") : bi("点歌", "Sing") }}
       </button>
       <button
         class="btn-ghost text-sm flex-1 py-2"
         :disabled="queued"
         @click="onTop(song)"
       >
-        置顶
+        {{ bi("置顶", "Top") }}
       </button>
     </div>
   </li>

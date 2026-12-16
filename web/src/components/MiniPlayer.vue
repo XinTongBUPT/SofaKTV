@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import { api, type Song } from "../lib/api";
 import { onWs } from "../lib/ws";
+import { bi } from "../lib/i18n";
 
 const router = useRouter();
 const song = ref<Song | null>(null);
@@ -62,13 +63,20 @@ const progressPct = computed(() =>
     : 0,
 );
 
-// "原唱" when the playing channel carries the vocals (or full mix), else "伴唱"/"消音".
-const vocalMode = computed<"原唱" | "伴唱" | "消音">(() => {
-  if (!song.value) return "原唱";
-  if (isOnline.value) return vocalReduce.value ? "消音" : "原唱";
-  if (channel.value === "both") return "原唱";
-  return channel.value === song.value.vocal_channel ? "原唱" : "伴唱";
+// "orig" when vocals are active, else "inst" / "reduced".
+const vocalMode = computed<"orig" | "inst" | "reduced">(() => {
+  if (!song.value) return "orig";
+  if (isOnline.value) return vocalReduce.value ? "reduced" : "orig";
+  if (channel.value === "both") return "orig";
+  return channel.value === song.value.vocal_channel ? "orig" : "inst";
 });
+const vocalModeLabel = computed(() =>
+  vocalMode.value === "reduced"
+    ? bi("消音", "Reduced")
+    : vocalMode.value === "inst"
+      ? bi("伴唱", "Inst")
+      : bi("原唱", "Orig"),
+);
 
 function open() {
   router.push("/now");
@@ -114,15 +122,15 @@ async function toggleVocal() {
         <!-- Original/accompaniment toggle: shows the CURRENT mode, tap to switch -->
         <button
           class="btn-icon !w-auto !h-9 px-3 text-xs font-medium flex items-center gap-1 whitespace-nowrap"
-          :class="vocalMode !== '原唱' ? 'text-accent' : ''"
-          title="点击切换 原唱/伴唱"
+          :class="vocalMode !== 'orig' ? 'text-accent' : ''"
+          :title="bi('点击切换 原唱/伴唱', 'Toggle Vocals / Instrumental')"
           @click="toggleVocal"
         >
-          🎙<span>{{ vocalMode }}</span>
+          🎙<span>{{ vocalModeLabel }}</span>
         </button>
         <button
           class="btn-icon !w-9 !h-9 text-sm"
-          title="切歌"
+          :title="bi('切歌', 'Next song')"
           @click="skip"
         >
           ⏭

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api } from "../lib/api";
 import { onWs } from "../lib/ws";
+import { bi } from "../lib/i18n";
 
 const health = ref<{
   ok: boolean;
@@ -44,14 +45,14 @@ const feedbackList = ref<
   }>
 >([]);
 
-const FEEDBACK_LABELS: Record<string, string> = {
-  vocal: "消音效果",
-  lyrics: "歌词问题",
-  audio: "音质/卡顿",
-  search: "点歌/搜歌",
-  feature: "功能建议",
-  other: "其他",
-};
+const FEEDBACK_LABELS = computed<Record<string, string>>(() => ({
+  vocal: bi("消音效果", "Vocal Reduce"),
+  lyrics: bi("歌词问题", "Lyrics"),
+  audio: bi("音质/卡顿", "Audio / Lag"),
+  search: bi("点歌/搜歌", "Search / Queue"),
+  feature: bi("功能建议", "Feature"),
+  other: bi("其他", "Other"),
+}));
 
 async function loadFeedback() {
   const res = await api.listFeedback().catch(() => null);
@@ -149,15 +150,15 @@ async function pickFolder() {
 <template>
   <div class="p-4 space-y-4">
     <div class="card space-y-2">
-      <div class="font-semibold">状态</div>
+      <div class="font-semibold">{{ bi("状态", "System Status") }}</div>
       <div v-if="health" class="text-sm space-y-1">
         <div>
-          曲库：{{ health.db_songs }} 首（已缓存 {{ health.db_cached }}）
+          {{ bi("曲库：", "Library: ") }}{{ health.db_songs }} {{ bi("首（已缓存", "songs (cached") }} {{ health.db_cached }})
         </div>
         <div>
           OpenList：
           <span :class="health.openlist_up ? 'text-green-400' : 'text-red-400'">
-            {{ health.openlist_up ? "在线" : "未连接" }}
+            {{ health.openlist_up ? bi("在线", "Online") : bi("未连接", "Offline") }}
           </span>
           <a
             v-if="health.openlist_up"
@@ -165,10 +166,10 @@ async function pickFolder() {
             target="_blank"
             class="text-xs text-accent ml-2"
           >
-            打开管理界面 ↗
+            {{ bi("打开管理界面 ↗", "Open Dashboard ↗") }}
           </a>
         </div>
-        <div class="text-xs text-muted">存储路径：{{ health.library_path }}</div>
+        <div class="text-xs text-muted">{{ bi("存储路径：", "Library Path: ") }}{{ health.library_path }}</div>
       </div>
     </div>
 
@@ -183,7 +184,7 @@ async function pickFolder() {
     </div>
 
     <div class="card space-y-3 text-center">
-      <div class="font-semibold">扫我加入 KTV</div>
+      <div class="font-semibold">{{ bi("扫我加入 KTV", "Scan to Join KTV") }}</div>
       <img
         v-if="qr"
         :src="qr.qr_data_url"
@@ -192,30 +193,28 @@ async function pickFolder() {
       <div v-if="qr" class="text-xs text-muted">
         {{ qr.url }}<br />
         <span v-if="qr.lan_ips.length">LAN: {{ qr.lan_ips.join(", ") }}</span>
-        <span v-else>通过互联网入口加入，需输入房间口令</span>
+        <span v-else>{{ bi("通过互联网入口加入，需输入房间口令", "Remote join requires room passcode") }}</span>
       </div>
     </div>
 
     <div class="card space-y-2">
-      <div class="font-semibold">扫描云盘 / NAS 曲库</div>
+      <div class="font-semibold">{{ bi("扫描云盘 / NAS 曲库", "Scan Cloud / NAS Library") }}</div>
       <div class="text-xs text-muted">
-        从 OpenList 扫描歌曲目录，只保存索引，不下载整库。支持百度云、远程 NAS、WebDAV 等存储；点歌后直接播放远程视频。
-        请先配置 OpenList 地址、曲库目录和访问凭据。支持增量，可以反复点。
+        {{ bi("从 OpenList 扫描歌曲目录，只保存索引，不下载整库。支持百度云、远程 NAS、WebDAV 等存储；点歌后直接播放远程视频。支持增量扫描。", "Index songs from OpenList (Baidu / NAS / WebDAV) without downloading the full library.") }}
       </div>
       <button class="btn-primary" :disabled="scanning" @click="runScan">
-        {{ scanning ? "扫描中..." : "开始扫描" }}
+        {{ scanning ? bi("扫描中...", "Scanning...") : bi("开始扫描", "Start Scan") }}
       </button>
       <div v-if="scanResult" class="text-sm text-green-400">{{ scanResult }}</div>
     </div>
 
     <div class="card space-y-2">
-      <div class="font-semibold">抓取歌手头像</div>
+      <div class="font-semibold">{{ bi("抓取歌手头像", "Fetch Artist Portraits") }}</div>
       <div class="text-xs text-muted">
-        从 Wikipedia / Wikidata 抓歌手照片（CC-BY / CC-BY-SA）。
-        节流 1 req/s，可能需要几分钟到几十分钟。已抓的会跳过。
+        {{ bi("从 Wikipedia / Wikidata 抓歌手照片（CC-BY / CC-BY-SA），已抓的会跳过。", "Fetch artist photos from Wikipedia / Wikidata (CC-BY / CC-BY-SA). Existing portraits are skipped.") }}
       </div>
       <div class="flex items-center gap-2">
-        <label class="text-xs text-muted">最少歌数门槛:</label>
+        <label class="text-xs text-muted">{{ bi("最少歌数门槛:", "Min songs:") }}</label>
         <input
           v-model.number="portraitMinSongs"
           type="number"
@@ -228,7 +227,7 @@ async function pickFolder() {
           :disabled="portraitRunning"
           @click="runPortraits"
         >
-          {{ portraitRunning ? "抓取中..." : "开始抓取" }}
+          {{ portraitRunning ? bi("抓取中...", "Fetching...") : bi("开始抓取", "Fetch") }}
         </button>
       </div>
       <div
@@ -264,23 +263,22 @@ async function pickFolder() {
     </div>
 
     <div class="card space-y-2">
-      <div class="font-semibold">导入本地或 NAS 歌曲</div>
+      <div class="font-semibold">{{ bi("导入本地或 NAS 歌曲", "Import Local / NAS Songs") }}</div>
       <div class="text-xs text-muted">
-        选择电脑上或已挂载 NAS 的歌曲文件夹。这里只建立歌曲索引，不复制视频；播放时直接读取该文件夹。
-        NAS 断线后重连，可以重新扫描恢复歌曲。
+        {{ bi("选择电脑上或已挂载 NAS 的歌曲文件夹。只建立索引，不复制视频。", "Pick a local or mounted NAS folder. Indexes tracks in-place without copying files.") }}
       </div>
       <div class="flex items-center gap-2">
         <input
           v-model="importPath"
           class="input text-sm flex-1"
-          placeholder="选择歌曲文件夹，例如 /Volumes/KTV"
+          :placeholder="bi('选择歌曲文件夹，例如 /Volumes/KTV', 'Folder path, e.g. /Volumes/KTV')"
         />
         <button
           class="btn-ghost text-sm whitespace-nowrap"
           :disabled="picking"
           @click="pickFolder"
         >
-          {{ picking ? "选择中..." : "📁 浏览..." }}
+          {{ picking ? bi("选择中...", "Picking...") : bi("📁 浏览...", "📁 Browse...") }}
         </button>
       </div>
       <button
@@ -288,7 +286,7 @@ async function pickFolder() {
         :disabled="importing"
         @click="runImportLocal"
       >
-        {{ importing ? "扫描中..." : "扫描歌曲" }}
+        {{ importing ? bi("扫描中...", "Scanning...") : bi("扫描歌曲", "Scan Folder") }}
       </button>
       <div v-if="importResult" class="text-sm text-green-400">
         {{ importResult }}
@@ -299,11 +297,11 @@ async function pickFolder() {
 
     <div class="card space-y-3">
       <div class="flex items-center justify-between gap-2">
-        <div class="font-semibold">📝 用户反馈记录 ({{ feedbackList.length }})</div>
-        <button class="btn-ghost text-xs" @click="loadFeedback">刷新</button>
+        <div class="font-semibold">📝 {{ bi("用户反馈记录", "User Feedback") }} ({{ feedbackList.length }})</div>
+        <button class="btn-ghost text-xs" @click="loadFeedback">{{ bi("刷新", "Refresh") }}</button>
       </div>
       <div v-if="feedbackList.length === 0" class="text-xs text-muted">
-        暂无反馈记录。点击顶部「💬 反馈」提交后会自动保存在这里和数据库 feedback 表中。
+        {{ bi("暂无反馈记录。点击顶部「💬 反馈」提交后会自动保存在这里。", "No feedback yet. Submissions from the Feedback button appear here.") }}
       </div>
       <ul v-else class="space-y-2 max-h-72 overflow-y-auto">
         <li
@@ -321,7 +319,7 @@ async function pickFolder() {
             </div>
             <div class="flex items-center gap-2 shrink-0 text-[11px] text-white/45">
               <span>{{ new Date(fb.created_at).toLocaleString() }}</span>
-              <button class="hover:text-rose-400" @click="removeFeedback(fb.id)">删除</button>
+              <button class="hover:text-rose-400" @click="removeFeedback(fb.id)">{{ bi("删除", "Delete") }}</button>
             </div>
           </div>
           <div class="text-white/90 whitespace-pre-wrap leading-relaxed">{{ fb.message }}</div>
@@ -330,8 +328,8 @@ async function pickFolder() {
     </div>
 
     <div class="card text-xs text-muted space-y-1">
-      <div>配置：编辑 config.json 后重启 backend</div>
-      <div>OpenList 管理界面：见上方状态卡片的 url</div>
+      <div>{{ bi("配置：编辑 config.json 后重启服务生效", "Config: edit config.json and restart the server") }}</div>
+      <div>{{ bi("OpenList 管理界面：见上方状态卡片链接", "OpenList Dashboard: see link in Status card above") }}</div>
     </div>
   </div>
 </template>

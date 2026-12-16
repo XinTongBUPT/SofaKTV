@@ -6,6 +6,7 @@ import { api } from "./lib/api";
 import MiniPlayer from "./components/MiniPlayer.vue";
 import QrPanel from "./components/QrPanel.vue";
 import { roomRole, roomEnabled, leaveRoom, guestNickname, setGuestNickname } from "./lib/session";
+import { bi, locale, toggleLocale } from "./lib/i18n";
 
 const roomName = ref("SofaKTV");
 onMounted(() => {
@@ -32,14 +33,14 @@ const feedbackSentOk = ref(false);
 const feedbackErr = ref("");
 const feedbackSong = ref<{ id: number | null; title: string | null }>({ id: null, title: null });
 
-const FEEDBACK_CATEGORIES = [
-  { id: "vocal", label: "消音效果" },
-  { id: "lyrics", label: "歌词问题" },
-  { id: "audio", label: "音质/卡顿" },
-  { id: "search", label: "点歌/搜歌" },
-  { id: "feature", label: "功能建议" },
-  { id: "other", label: "其他" },
-] as const;
+const FEEDBACK_CATEGORIES = computed(() => [
+  { id: "vocal", label: bi("消音效果", "Vocal Reduce") },
+  { id: "lyrics", label: bi("歌词问题", "Lyrics") },
+  { id: "audio", label: bi("音质/卡顿", "Audio / Lag") },
+  { id: "search", label: bi("点歌/搜歌", "Search / Queue") },
+  { id: "feature", label: bi("功能建议", "Feature") },
+  { id: "other", label: bi("其他", "Other") },
+] as const);
 
 async function openFeedbackModal() {
   feedbackModalOpen.value = true;
@@ -141,7 +142,7 @@ const wsDotClass = computed(() => ({
       <RouterLink
         to="/"
         class="flex items-center gap-3 group"
-        title="回主页"
+        :title="bi('回主页', 'Home')"
       >
         <!-- A spinning vinyl + glowing tonearm. Pure CSS so it's crisp at
              any size and free from external assets. The needle picks up
@@ -191,10 +192,10 @@ const wsDotClass = computed(() => ({
             <span>
               {{
                 wsStatus === "open"
-                  ? "在线"
+                  ? bi("在线", "Online")
                   : wsStatus === "connecting"
-                    ? "连接中"
-                    : "已断开"
+                    ? bi("连接中", "Connecting")
+                    : bi("已断开", "Offline")
               }}
             </span>
           </div>
@@ -211,14 +212,14 @@ const wsDotClass = computed(() => ({
           class="hover:text-white transition-colors px-2 py-1 rounded"
           active-class="text-white bg-panel"
         >
-          📺 大屏
+          📺 {{ bi("大屏", "TV") }}
         </RouterLink>
         <RouterLink
           to="/search"
           class="hover:text-white transition-colors px-2 py-1 rounded"
           active-class="text-white bg-panel"
         >
-          🎵 点歌
+          🎵 {{ bi("点歌", "Sing") }}
         </RouterLink>
         <RouterLink
           v-if="roomRole === 'admin'"
@@ -226,7 +227,7 @@ const wsDotClass = computed(() => ({
           class="hover:text-white transition-colors px-2 py-1 rounded"
           active-class="text-white bg-panel"
         >
-          📚 曲库
+          📚 {{ bi("曲库", "Library") }}
         </RouterLink>
         <RouterLink
           v-if="roomRole === 'admin'"
@@ -234,10 +235,19 @@ const wsDotClass = computed(() => ({
           class="hover:text-white transition-colors px-2 py-1 rounded"
           active-class="text-white bg-panel"
         >
-          ⚙ 管理
+          ⚙ {{ bi("管理", "Admin") }}
         </RouterLink>
       </nav>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button
+          type="button"
+          class="text-xs px-2.5 py-1.5 rounded-full font-semibold text-white/85 hover:text-white transition-all"
+          style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12)"
+          :title="bi('Switch to English UI', '切换为中文界面')"
+          @click="toggleLocale"
+        >
+          {{ locale === "zh" ? "EN" : "中" }}
+        </button>
         <button
           type="button"
           class="text-xs px-2.5 py-1.5 rounded-full font-medium transition-all"
@@ -247,19 +257,19 @@ const wsDotClass = computed(() => ({
               ? 'background: rgba(34,211,238,0.16); border: 1px solid rgba(34,211,238,0.35)'
               : 'background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1)'
           "
-          title="设置我的点歌署名"
+          :title="bi('设置我的点歌署名', 'Set your display name')"
           @click="openNickModal"
         >
-          🎤 {{ guestNickname || "设昵称" }}
+          🎤 {{ guestNickname || bi("设昵称", "Name") }}
         </button>
         <button
           type="button"
           class="text-xs px-2.5 py-1.5 rounded-full font-medium text-white/85 hover:text-white transition-all"
           style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1)"
-          title="提交问题或改进建议"
+          :title="bi('提交问题或改进建议', 'Send feedback')"
           @click="openFeedbackModal"
         >
-          💬 反馈
+          💬 {{ bi("反馈", "Feedback") }}
         </button>
         <button
           type="button"
@@ -267,9 +277,9 @@ const wsDotClass = computed(() => ({
           style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12)"
           @click="qrModalOpen = true"
         >
-          📱 扫码点歌
+          📱 {{ bi("扫码点歌", "QR") }}
         </button>
-        <button v-if="roomEnabled" class="text-xs text-muted px-2 py-2" @click="leaveRoom">退出房间</button>
+        <button v-if="roomEnabled" class="text-xs text-muted px-2 py-2" @click="leaveRoom">{{ bi("退出房间", "Leave") }}</button>
       </div>
     </header>
 
@@ -280,13 +290,13 @@ const wsDotClass = computed(() => ({
       @click.self="nickModalOpen = false"
     >
       <div class="card w-full max-w-xs p-5 space-y-3">
-        <div class="font-semibold text-base">设置你的点歌署名</div>
-        <p class="text-xs text-white/60">点歌、发弹幕或撒花互动时都会显示你的名字</p>
+        <div class="font-semibold text-base">{{ bi("设置你的点歌署名", "Set Your Display Name") }}</div>
+        <p class="text-xs text-white/60">{{ bi("点歌、发弹幕或撒花互动时都会显示你的名字", "Shown when you request songs, send danmaku, or react") }}</p>
         <input
           v-model="nickInput"
           type="text"
           maxlength="16"
-          placeholder="例如：小明 /麦霸"
+          :placeholder="bi('例如：小明 / 麦霸', 'e.g. Alex / Diva')"
           class="input w-full"
           @keyup.enter="saveNickModal"
         />
@@ -296,14 +306,14 @@ const wsDotClass = computed(() => ({
             class="flex-1 py-2 rounded-full text-xs bg-white/5 border border-white/10 text-white/75"
             @click="nickModalOpen = false"
           >
-            取消
+            {{ bi("取消", "Cancel") }}
           </button>
           <button
             type="button"
             class="btn-primary flex-1 py-2 text-xs font-semibold"
             @click="saveNickModal"
           >
-            保存
+            {{ bi("保存", "Save") }}
           </button>
         </div>
       </div>
@@ -317,16 +327,16 @@ const wsDotClass = computed(() => ({
     >
       <div class="card w-full max-w-sm p-5 space-y-3">
         <div class="flex items-center justify-between">
-          <div class="font-semibold text-base">💬 提交使用反馈</div>
+          <div class="font-semibold text-base">💬 {{ bi("提交使用反馈", "Send Feedback") }}</div>
           <button type="button" class="text-xs text-white/55 hover:text-white" @click="feedbackModalOpen = false">
-            关闭
+            {{ bi("关闭", "Close") }}
           </button>
         </div>
         <div
           v-if="feedbackSong.title"
           class="text-[11px] px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 text-cyan-200/90 truncate"
         >
-          关联当前歌曲：{{ feedbackSong.title }}
+          {{ bi("关联当前歌曲：", "Current song: ") }}{{ feedbackSong.title }}
         </div>
         <div class="flex flex-wrap gap-1.5">
           <button
@@ -348,12 +358,12 @@ const wsDotClass = computed(() => ({
           v-model="feedbackText"
           rows="4"
           maxlength="2000"
-          placeholder="说说哪首歌有问题、卡顿/破音还是缺少什么功能，我们会直接记录在服务器上..."
+          :placeholder="bi('说说哪首歌有问题、卡顿/破音还是缺少什么功能，我们会直接记录在服务器上...', 'Tell us about audio glitches, lyrics issues, or feature ideas...')"
           class="w-full rounded-xl p-2.5 text-xs bg-black/35 border border-white/15 text-white placeholder-white/40 focus:outline-none focus:border-cyan-400/50 resize-y"
         ></textarea>
         <div v-if="feedbackErr" class="text-xs text-rose-400">{{ feedbackErr }}</div>
         <div v-if="feedbackSentOk" class="text-xs text-emerald-300 font-medium">
-          ✓ 已记录到服务器，感谢你的反馈！
+          ✓ {{ bi("已记录到服务器，感谢你的反馈！", "Saved to server, thank you!") }}
         </div>
         <div class="flex gap-2">
           <button
@@ -361,7 +371,7 @@ const wsDotClass = computed(() => ({
             class="flex-1 py-2 rounded-full text-xs bg-white/5 border border-white/10 text-white/75"
             @click="feedbackModalOpen = false"
           >
-            取消
+            {{ bi("取消", "Cancel") }}
           </button>
           <button
             type="button"
@@ -369,7 +379,7 @@ const wsDotClass = computed(() => ({
             :disabled="feedbackSending || !feedbackText.trim()"
             @click="submitFeedbackForm"
           >
-            {{ feedbackSending ? "发送中..." : "提交反馈" }}
+            {{ feedbackSending ? bi("发送中...", "Sending...") : bi("提交反馈", "Submit") }}
           </button>
         </div>
       </div>
@@ -389,14 +399,14 @@ const wsDotClass = computed(() => ({
           style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12)"
           @click="qrModalOpen = false"
         >
-          关闭
+          {{ bi("关闭", "Close") }}
         </button>
       </div>
     </div>
 
     <div v-if="playbackError" role="alert" class="bg-rose-950 text-rose-100 px-4 py-3 text-sm flex justify-between gap-3">
       <span>{{ playbackError }}</span>
-      <button aria-label="关闭播放提示" @click="playbackError = ''">关闭</button>
+      <button :aria-label="bi('关闭播放提示', 'Dismiss alert')" @click="playbackError = ''">{{ bi("关闭", "Close") }}</button>
     </div>
 
     <main
@@ -423,7 +433,7 @@ const wsDotClass = computed(() => ({
         class="glass-bar border rounded-2xl flex items-stretch shadow-deep"
       >
         <RouterLink to="/search" class="tab" :class="{ active: tab === 'search' }">
-          <span class="tab-icon">🔍</span><span>搜歌</span>
+          <span class="tab-icon">🔍</span><span>{{ bi("搜歌", "Search") }}</span>
           <span
             v-if="tab === 'search'"
             class="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full"
@@ -431,7 +441,7 @@ const wsDotClass = computed(() => ({
           ></span>
         </RouterLink>
         <RouterLink to="/queue" class="tab" :class="{ active: tab === 'queue' }">
-          <span class="tab-icon">📋</span><span>已点</span>
+          <span class="tab-icon">📋</span><span>{{ bi("已点", "Queue") }}</span>
           <span
             v-if="tab === 'queue'"
             class="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full"
@@ -439,7 +449,7 @@ const wsDotClass = computed(() => ({
           ></span>
         </RouterLink>
         <RouterLink to="/now" class="tab" :class="{ active: tab === 'now' }">
-          <span class="tab-icon">🎤</span><span>播放</span>
+          <span class="tab-icon">🎤</span><span>{{ bi("播放", "Remote") }}</span>
           <span
             v-if="tab === 'now'"
             class="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full"

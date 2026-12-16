@@ -6,6 +6,7 @@ import SongRow from "./SongRow.vue";
 import PopularArtistsRail from "./PopularArtistsRail.vue";
 import ArtistTile from "./ArtistTile.vue";
 import OnlineList from "./OnlineList.vue";
+import { bi } from "../lib/i18n";
 void RouterLink; // referenced in template
 
 type ArtistRow = { artist: string; count: number; portrait: string | null };
@@ -32,7 +33,11 @@ const loading = ref(false);
 const songs = ref<Song[]>([]);
 const error = ref("");
 const queuedIds = ref<Set<number>>(new Set());
-const heading = ref("热门");
+const heading = computed(() => {
+  if (selectedArtist.value) return bi(`${selectedArtist.value}的歌`, `${selectedArtist.value}`);
+  if (q.value.trim()) return `${bi("搜索", "Search")} "${q.value.trim()}"`;
+  return hasLocalCollection.value ? bi("热门", "Popular") : bi("⚡ 秒播常唱", "⚡ Cached Favorites");
+});
 const selectedArtist = ref<string | null>(null);
 const portraitByArtist = ref<Map<string, string>>(new Map());
 type SortMode = "popular" | "pinyin" | "length" | "year";
@@ -190,13 +195,6 @@ watch(
 async function run(query: string) {
   loading.value = true;
   error.value = "";
-  if (selectedArtist.value) {
-    heading.value = `${selectedArtist.value}的歌`;
-  } else if (query.trim()) {
-    heading.value = `搜索 "${query.trim()}"`;
-  } else {
-    heading.value = hasLocalCollection.value ? "热门" : "⚡ 秒播常唱";
-  }
   try {
     // In artist-filtered mode, pull EVERYTHING (capped at 5000) so the
     // sort order is meaningful and we don't truncate at 50. In free-text
@@ -299,7 +297,7 @@ async function deleteSongCache(song: Song) {
         :class="mode === 'popular' ? 'text-white' : 'text-white/55'"
         @click="setMode('popular')"
       >
-        {{ hasLocalCollection ? "🔥 热门" : "⚡ 秒播常唱" }}
+        {{ hasLocalCollection ? bi("🔥 热门", "🔥 Popular") : bi("⚡ 秒播常唱", "⚡ Cached") }}
       </button>
       <button
         v-if="hasLocalCollection"
@@ -307,14 +305,14 @@ async function deleteSongCache(song: Song) {
         :class="mode === 'artists' ? 'text-white' : 'text-white/55'"
         @click="setMode('artists')"
       >
-        🎤 歌手
+        🎤 {{ bi("歌手", "Artists") }}
       </button>
       <button
         class="relative z-10 py-2 text-sm font-medium transition-colors"
         :class="mode === 'online' ? 'text-white' : 'text-white/55'"
         @click="setMode('online')"
       >
-        🌐 在线搜歌
+        🌐 {{ bi("在线搜歌", "Online") }}
       </button>
     </div>
 
@@ -327,8 +325,8 @@ async function deleteSongCache(song: Song) {
       class="input"
       :placeholder="
         mode === 'artists' && !selectedArtist
-          ? '搜歌手名或拼音首字母'
-          : '拼音首字母搜歌，例：zyn'
+          ? bi('搜歌手名或拼音首字母', 'Search artist or initials')
+          : bi('拼音首字母搜歌，例：zyn', 'Search song or initials...')
       "
       autocomplete="off"
       spellcheck="false"
@@ -347,7 +345,7 @@ async function deleteSongCache(song: Song) {
       class="chip chip-active"
       @click="selectArtist(null)"
     >
-      × 清除筛选 {{ selectedArtist }}
+      × {{ bi("清除筛选", "Clear") }} {{ selectedArtist }}
     </button>
 
     <div
@@ -367,15 +365,15 @@ async function deleteSongCache(song: Song) {
           v-if="selectedArtist || q"
           v-model="sort"
           class="rounded-full px-3 py-1.5 text-xs outline-none"
-          title="排序"
+          :title="bi('排序', 'Sort')"
         >
-          <option value="popular">热度</option>
-          <option value="pinyin">拼音</option>
-          <option value="length">字数</option>
-          <option value="year">年代</option>
+          <option value="popular">{{ bi("热度", "Popular") }}</option>
+          <option value="pinyin">{{ bi("拼音", "A-Z") }}</option>
+          <option value="length">{{ bi("字数", "Length") }}</option>
+          <option value="year">{{ bi("年代", "Year") }}</option>
         </select>
         <span v-if="songs.length" class="text-white/40 text-xs tabular-nums">
-          {{ songs.length }} 首
+          {{ songs.length }} {{ bi("首", "songs") }}
         </span>
       </div>
     </div>
@@ -384,7 +382,7 @@ async function deleteSongCache(song: Song) {
       v-if="loading && !songs.length && mode !== 'online'"
       class="text-muted text-sm"
     >
-      加载中...
+      {{ bi("加载中...", "Loading...") }}
     </div>
 
     <!-- Artist grid (only in "artists" mode without a chosen artist).
@@ -408,13 +406,13 @@ async function deleteSongCache(song: Song) {
         <div class="font-medium text-xs leading-tight truncate w-full">
           {{ row.artist }}
         </div>
-        <div class="text-[10px] text-muted">{{ row.count }} 首</div>
+        <div class="text-[10px] text-muted">{{ row.count }} {{ bi("首", "songs") }}</div>
       </button>
       <div
         v-if="!artists.length && !artistsLoading"
         class="col-span-full text-center text-muted text-sm py-8"
       >
-        没找到
+        {{ bi("没找到", "No artists found") }}
       </div>
     </div>
 
@@ -457,8 +455,8 @@ async function deleteSongCache(song: Song) {
       class="text-center text-muted text-sm mt-12 space-y-2"
     >
       <div class="text-3xl">🤔</div>
-      <div>没找到</div>
-      <div class="text-xs">换个首字母试试，或者从上方筛选歌手</div>
+      <div>{{ bi("没找到", "No results") }}</div>
+      <div class="text-xs">{{ bi("换个首字母试试，或者从上方筛选歌手", "Try another search or browse by artist") }}</div>
     </div>
 
     <div
@@ -466,13 +464,13 @@ async function deleteSongCache(song: Song) {
       class="text-center text-muted text-sm mt-12 space-y-2"
     >
       <div class="text-3xl">📀</div>
-      <div>曲库还是空的</div>
+      <div>{{ bi("曲库还是空的", "Library is empty") }}</div>
       <div v-if="isDesktop" class="text-xs">
-        去
-        <RouterLink to="/admin" class="text-accent">管理页</RouterLink>
-        扫百度盘或导入本地 MKV
+        {{ bi("去", "Go to ") }}
+        <RouterLink to="/admin" class="text-accent">{{ bi("管理页", "Admin") }}</RouterLink>
+        {{ bi("扫百度盘或导入本地视频", " to scan or import local videos") }}
       </div>
-      <div v-else class="text-xs">联系主人去电脑端导入歌曲</div>
+      <div v-else class="text-xs">{{ bi("联系主人去电脑端导入歌曲", "Ask the host to import songs on the host PC") }}</div>
     </div>
   </div>
 </template>

@@ -2,6 +2,7 @@
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api, type Song } from "../lib/api";
+import { bi } from "../lib/i18n";
 
 const props = withDefaults(
   defineProps<{
@@ -73,7 +74,7 @@ function goSeeAll() {
         class="text-xs text-muted hover:text-white transition-colors"
         @click="goSeeAll"
       >
-        全部 →
+        {{ bi("全部 →", "All →") }}
       </button>
     </div>
 
@@ -120,13 +121,13 @@ function goSeeAll() {
               :disabled="queuedIds.has(s.id)"
               @click="enqueue(s)"
             >
-              {{ queuedIds.has(s.id) ? "已点" : "点歌" }}
+              {{ queuedIds.has(s.id) ? bi("已点", "Queued") : bi("点歌", "Sing") }}
             </button>
             <button
               class="btn-ghost text-xs px-2 py-1"
               :disabled="queuedIds.has(s.id)"
               @click="enqueueTop(s)"
-              title="插到下一首"
+              :title="bi('插到下一首', 'Play next')"
             >
               ↑
             </button>
@@ -135,6 +136,6 @@ function goSeeAll() {
       </div>
     </div>
 
-    <div v-else-if="!loading" class="text-xs text-muted px-1">— 暂无 —</div>
+    <div v-else-if="!loading" class="text-xs text-muted px-1">— {{ bi("暂无", "Empty") }} —</div>
   </section>
 </template>

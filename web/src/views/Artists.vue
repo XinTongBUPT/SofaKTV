@@ -2,6 +2,7 @@
 import { onMounted, ref, computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import ArtistTile from "../components/ArtistTile.vue";
+import { bi } from "../lib/i18n";
 
 type Row = { artist: string; count: number; portrait: string | null };
 
@@ -53,17 +54,17 @@ const haveAny = computed(() => filtered.value.some((r) => !!r.portrait));
 <template>
   <div class="p-4 lg:p-6 space-y-4">
     <div class="flex items-baseline justify-between">
-      <h1 class="text-2xl font-bold">全部歌手</h1>
+      <h1 class="text-2xl font-bold">{{ bi("全部歌手", "All Artists") }}</h1>
       <span class="text-xs text-muted">
-        {{ filtered.length }} 位
-        <span v-if="loading" class="text-muted/70">· 加载中</span>
+        {{ filtered.length }} {{ bi("位", "artists") }}
+        <span v-if="loading" class="text-muted/70">· {{ bi("加载中", "Loading") }}</span>
       </span>
     </div>
 
     <input
       v-model="q"
       class="input"
-      placeholder="搜歌手名"
+      :placeholder="bi('搜歌手名', 'Search artist')"
       autocomplete="off"
       spellcheck="false"
     />
@@ -89,7 +90,7 @@ const haveAny = computed(() => filtered.value.some((r) => !!r.portrait));
         <div class="font-medium text-sm leading-tight truncate w-full">
           {{ row.artist }}
         </div>
-        <div class="text-[11px] text-muted">{{ row.count }} 首</div>
+        <div class="text-[11px] text-muted">{{ row.count }} {{ bi("首", "songs") }}</div>
       </button>
     </div>
 
@@ -97,7 +98,7 @@ const haveAny = computed(() => filtered.value.some((r) => !!r.portrait));
       v-else-if="!error"
       class="text-center text-muted py-8 text-sm"
     >
-      没找到
+      {{ bi("没找到", "No artists found") }}
     </div>
 
     <div

@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api, type AiStatus } from "../lib/api";
 import { onWs } from "../lib/ws";
+import { bi } from "../lib/i18n";
 
 type LyricCandSummary = {
   title: string;
@@ -165,15 +166,15 @@ const eqLow = ref(0);
 const eqMid = ref(0);
 const eqHigh = ref(0);
 
-const REACTION_ITEMS = [
-  { kind: "clap", emoji: "👏", label: "鼓掌" },
-  { kind: "flower", emoji: "🌸", label: "撒花" },
-  { kind: "cheer", emoji: "🎉", label: "喝彩" },
-  { kind: "fire", emoji: "🔥", label: "666" },
-  { kind: "heart", emoji: "❤️", label: "比心" },
-  { kind: "cheers", emoji: "🥂", label: "干杯" },
-  { kind: "laugh", emoji: "😂", label: "哈哈" },
-] as const;
+const REACTION_ITEMS = computed(() => [
+  { kind: "clap", emoji: "👏", label: bi("鼓掌", "Clap") },
+  { kind: "flower", emoji: "🌸", label: bi("撒花", "Petals") },
+  { kind: "cheer", emoji: "🎉", label: bi("喝彩", "Cheer") },
+  { kind: "fire", emoji: "🔥", label: bi("666", "Fire") },
+  { kind: "heart", emoji: "❤️", label: bi("比心", "Love") },
+  { kind: "cheers", emoji: "🥂", label: bi("干杯", "Cheers") },
+  { kind: "laugh", emoji: "😂", label: bi("哈哈", "Haha") },
+]);
 
 const sendingReaction = ref<string | null>(null);
 async function sendReaction(kind: string, label: string) {
@@ -188,13 +189,13 @@ async function sendDanmaku() {
   const txt = danmakuText.value.trim();
   if (!txt) return;
   danmakuText.value = "";
-  await flash("已发弹幕", () => api.sendDanmaku(txt));
+  await flash(bi("已发弹幕", "Sent"), () => api.sendDanmaku(txt));
 }
 
 async function toggleAutoAccomp() {
   const next = !autoAccompaniment.value;
   autoAccompaniment.value = next;
-  await flash(next ? "自动伴奏已开" : "恢复默认原唱", () =>
+  await flash(next ? bi("自动伴奏已开", "Auto-Inst On") : bi("恢复默认原唱", "Auto-Inst Off"), () =>
     api.setPreferences({ auto_accompaniment: next }),
   );
 }
@@ -202,7 +203,7 @@ async function toggleAutoAccomp() {
 async function toggleAiMode() {
   const next: "auto" | "realtime" = aiMode.value === "auto" ? "realtime" : "auto";
   aiMode.value = next;
-  await flash(next === "auto" ? "智能升档：实时+AI" : "切换为仅实时消音", () =>
+  await flash(next === "auto" ? bi("智能升档：实时+AI", "Auto: RT+AI") : bi("切换为仅实时消音", "Realtime Only"), () =>
     api.setPreferences({ ai_mode: next }),
   );
 }
@@ -210,20 +211,20 @@ async function toggleAiMode() {
 async function toggleVocalReduceLevel() {
   const next: "gentle" | "deep" = vocalReduceLevel.value === "gentle" ? "deep" : "gentle";
   vocalReduceLevel.value = next;
-  await flash(next === "gentle" ? "🎵 伴奏保真（留少许导唱）" : "🔇 深度消音", () =>
+  await flash(next === "gentle" ? bi("🎵 伴奏保真（留少许导唱）", "🎵 Gentle (Rich Music)") : bi("🔇 深度消音", "🔇 Deep Cut"), () =>
     api.setPreferences({ vocal_reduce_level: next }),
   );
 }
 
 async function triggerCurrentSeparate() {
   if (!currentSongId.value) return;
-  await flash("已插队优先提纯", () =>
+  await flash(bi("已插队优先提纯", "AI Separation Prioritized"), () =>
     api.separateSong(currentSongId.value!, { priority: true, front: true, preempt: true }),
   );
 }
 
 async function triggerBatchSeparate() {
-  await flash("后台批量提取已开启", async () => {
+  await flash(bi("后台批量提取已开启", "Batch AI Started"), async () => {
     const res = await api.separateAllCached();
     aiStatus.value = res.status;
   });
@@ -241,15 +242,15 @@ async function flash(label: string, fn: () => Promise<unknown>) {
   }
 }
 
-const doSkip = () => flash("切歌", () => api.skip());
+const doSkip = () => flash(bi("切歌", "Skipped"), () => api.skip());
 const doShuffle = () =>
-  flash("已智能洗牌（缓存优先+公平轮转）", () => api.shuffleQueue());
-const doReplay = () => flash("重唱", () => api.replay());
+  flash(bi("已智能洗牌（缓存优先+公平轮转）", "Fairly Shuffled"), () => api.shuffleQueue());
+const doReplay = () => flash(bi("重唱", "Replaying"), () => api.replay());
 const doToggle = () =>
   flash(
     audioLayout.value === "dual-L" || audioLayout.value === "dual-R" || !isOnline.value
-      ? "切声道"
-      : "消音伴奏",
+      ? bi("切声道", "Switched Ch")
+      : bi("消音伴奏", "Vocal Reduce"),
     async () => {
       const res = await api.toggleVocal();
       if (typeof res.vocal_reduce === "boolean") vocalReduce.value = res.vocal_reduce;
@@ -264,16 +265,16 @@ const doPitch = (delta: number) => {
 };
 const doResetPitch = () => {
   pitch.value = 0;
-  return flash("原调 Key 0", () => api.setPitch({ pitch: 0 }));
+  return flash(bi("原调 Key 0", "Original Key 0"), () => api.setPitch({ pitch: 0 }));
 };
-const doReopen = () => flash("重开视频", () => api.reopen());
+const doReopen = () => flash(bi("重开视频", "Reopened"), () => api.reopen());
 const setChan = (c: "L" | "R" | "both") =>
-  flash(`声道 ${c}`, () => api.setChannel(c));
+  flash(`${bi("声道", "Channel")} ${c}`, () => api.setChannel(c));
 
 const doToggleLyrics = () => {
   const next = !showLyrics.value;
   showLyrics.value = next;
-  return flash(next ? "开启歌词" : "隐藏歌词", () =>
+  return flash(next ? bi("开启歌词", "Lyrics On") : bi("隐藏歌词", "Lyrics Off"), () =>
     api.setLyricsControl({ show_lyrics: next }),
   );
 };
@@ -281,28 +282,28 @@ const doToggleLyrics = () => {
 const doLyricsOffset = (delta: number) => {
   const next = Math.max(-30, Math.min(30, Math.round((lyricsOffset.value + delta) * 10) / 10));
   lyricsOffset.value = next;
-  return flash(`歌词 ${next >= 0 ? "+" : ""}${next.toFixed(1)}s`, () =>
+  return flash(`${bi("歌词", "Lyrics")} ${next >= 0 ? "+" : ""}${next.toFixed(1)}s`, () =>
     api.setLyricsControl({ lyrics_offset: next }),
   );
 };
 
 const doResetLyricsOffset = () => {
   lyricsOffset.value = 0;
-  return flash("歌词 0.0s", () => api.setLyricsControl({ lyrics_offset: 0 }));
+  return flash(bi("歌词 0.0s", "Lyrics 0.0s"), () => api.setLyricsControl({ lyrics_offset: 0 }));
 };
 
 const doVideoLead = (delta: number) => {
   const next = Math.max(0, Math.min(4, Math.round((videoLead.value + delta) * 10) / 10));
   videoLead.value = next;
   return flash(
-    next === 0 ? "画面同步 0.0s" : `画面提前 +${next.toFixed(1)}s`,
+    next === 0 ? bi("画面同步 0.0s", "Video Sync 0.0s") : `${bi("画面提前", "Video Lead")} +${next.toFixed(1)}s`,
     () => api.setVideoLead({ video_lead: next }),
   );
 };
 
 const doResetVideoLead = () => {
   videoLead.value = 0;
-  return flash("画面同步 0.0s", () => api.setVideoLead({ video_lead: 0 }));
+  return flash(bi("画面同步 0.0s", "Video Sync 0.0s"), () => api.setVideoLead({ video_lead: 0 }));
 };
 
 const doSearchLyrics = () => {
@@ -310,7 +311,7 @@ const doSearchLyrics = () => {
   if (!q) return;
   showLyrics.value = true;
   candidatesOpen.value = true;
-  return flash("重搜歌词", () =>
+  return flash(bi("重搜歌词", "Searching Lyrics"), () =>
     api.setLyricsControl({ query: q, show_lyrics: true, lyrics_offset: 0 }),
   );
 };
@@ -331,7 +332,7 @@ const selectLyricsCandidate = (idx: number) => {
   customLyricsActive.value = false;
   showLyrics.value = true;
   const c = lyricsCandidates.value[safe];
-  return flash(`切换歌词 ${safe + 1}/${len}`, () =>
+  return flash(`${bi("切换歌词", "Lyrics")} ${safe + 1}/${len}`, () =>
     api.setLyricsControl({ candidate_index: safe, show_lyrics: true }),
   ).then(() => {
     if (c) {
@@ -345,36 +346,36 @@ const sendCustomLyrics = () => {
   if (!txt) return;
   showLyrics.value = true;
   customLyricsActive.value = true;
-  return flash("歌词已投屏到电视", () =>
+  return flash(bi("歌词已投屏到电视", "Cast to TV"), () =>
     api.setLyricsControl({ custom_text: txt, show_lyrics: true, lyrics_offset: 0 }),
   );
 };
 
 const clearCustomLyrics = () => {
   customLyricsActive.value = false;
-  return flash("恢复自动匹配歌词", () =>
+  return flash(bi("恢复自动匹配歌词", "Restored Auto Lyrics"), () =>
     api.setLyricsControl({ clear_custom: true }),
   );
 };
 
 const stepPlainLyrics = (delta: number) =>
-  flash(delta > 0 ? "下一句" : "上一句", () =>
+  flash(delta > 0 ? bi("下一句", "Next Line") : bi("上一句", "Prev Line"), () =>
     api.setLyricsControl({ plain_step: delta }),
   );
 
 const doPauseToggle = () => {
   const next = !paused.value;
   paused.value = next;
-  return flash(next ? "暂停" : "继续", () => api.pause(next));
+  return flash(next ? bi("暂停", "Paused") : bi("继续", "Resumed"), () => api.pause(next));
 };
 const doStop = () =>
-  flash("停止", async () => {
+  flash(bi("停止", "Stopped"), async () => {
     playing.value = false;
     paused.value = false;
     await api.stop();
   });
 const doExitFullscreen = () =>
-  flash("退出全屏", () => api.toggleFullscreen(false));
+  flash(bi("退出全屏", "Exit Fullscreen"), () => api.toggleFullscreen(false));
 // Trailing-edge throttle: send at most one IPC per ~80 ms, but also
 // guarantee the LAST value the user picked actually goes through —
 // a fast drag that ends within the window otherwise drops its final
@@ -436,7 +437,7 @@ async function resetEq() {
 <template>
   <div class="card space-y-4 p-5">
     <div class="flex items-center justify-between">
-      <h3 class="h-section">控制台</h3>
+      <h3 class="h-section">{{ bi("控制台", "Remote Control") }}</h3>
       <span
         v-if="lastAction"
         class="text-xs text-gradient-brand font-semibold animate-fade-in"
@@ -448,7 +449,7 @@ async function resetEq() {
     <!-- Live KTV Crowd Reactions (triggers big-screen animations & SFX) -->
     <div class="space-y-1.5">
       <div class="text-[11px] text-white/55 font-medium flex items-center justify-between">
-        <span>🎉 气氛互动（大屏特效 + 音效）</span>
+        <span>🎉 {{ bi("气氛互动（大屏特效 + 音效）", "Party Reactions (TV FX + SFX)") }}</span>
       </div>
       <div class="grid grid-cols-7 gap-1">
         <button
@@ -468,7 +469,7 @@ async function resetEq() {
           v-model="danmakuText"
           type="text"
           maxlength="48"
-          placeholder="发句大屏弹幕（例：高音稳！）"
+          :placeholder="bi('发句大屏弹幕（例：高音稳！）', 'Send TV bullet comment...')"
           class="flex-1 min-w-0 px-3 py-1.5 rounded-full text-xs bg-white/5 border border-white/10 text-white placeholder-white/40 focus:outline-none focus:border-accent/60"
           @keyup.enter="sendDanmaku"
         />
@@ -477,7 +478,7 @@ async function resetEq() {
           class="px-3 py-1.5 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 text-white shrink-0"
           @click="sendDanmaku"
         >
-          发弹幕
+          {{ bi("发弹幕", "Send") }}
         </button>
       </div>
     </div>
@@ -487,13 +488,13 @@ async function resetEq() {
         {{
           audioLayout === "dual-L" || audioLayout === "dual-R"
             ? vocalChannel === (audioLayout === "dual-R" ? "L" : "R")
-              ? "🎙 已切纯伴奏（点回原唱）"
-              : "🎙 原唱 / 切纯伴奏"
+              ? bi("🎙 已切纯伴奏（点回原唱）", "🎙 Pure Inst (Tap for Vocals)")
+              : bi("🎙 原唱 / 切纯伴奏", "🎙 Vocals / Pure Inst")
             : isOnline
               ? vocalReduce
-                ? "⚡ 实时消音中（点回原唱）"
-                : "🎙 原唱 / ⚡ 开实时消音"
-              : "🎙 切原唱 / 伴唱"
+                ? bi("⚡ 实时消音中（点回原唱）", "⚡ Reducing Vocals (Tap for Orig)")
+                : bi("🎙 原唱 / ⚡ 开实时消音", "🎙 Orig / ⚡ Reduce Vocals")
+              : bi("🎙 切原唱 / 伴唱", "🎙 Vocals / Inst")
         }}
       </button>
       <button
@@ -505,16 +506,16 @@ async function resetEq() {
             ? 'background: rgba(16,185,129,0.2); border: 1px solid rgba(16,185,129,0.45)'
             : 'background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08)'
         "
-        title="开启后每次切新歌自动切换为伴奏/消音"
+        :title="bi('开启后每次切新歌自动切换为伴奏/消音', 'Auto-enable vocal reduction on every new song')"
         @click="toggleAutoAccomp"
       >
-        {{ autoAccompaniment ? "✓ 切歌自动伴奏" : "自动伴奏" }}
+        {{ autoAccompaniment ? bi("✓ 切歌自动伴奏", "✓ Auto Inst") : bi("自动伴奏", "Auto Inst") }}
       </button>
     </div>
 
     <!-- Real-time vocal reduction profile & AI separation bar -->
     <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl text-[11px] bg-white/5 border border-white/10">
-      <span class="text-white/70">实时消音风格</span>
+      <span class="text-white/70">{{ bi("实时消音风格", "Vocal Cut Style") }}</span>
       <div class="inline-flex rounded-full p-0.5 bg-black/30 border border-white/10">
         <button
           type="button"
@@ -522,7 +523,7 @@ async function resetEq() {
           :class="vocalReduceLevel === 'gentle' ? 'bg-amber-500/30 text-amber-200 font-semibold' : 'text-white/55'"
           @click="vocalReduceLevel !== 'gentle' && toggleVocalReduceLevel()"
         >
-          🎵 伴奏保真
+          🎵 {{ bi("伴奏保真", "Gentle") }}
         </button>
         <button
           type="button"
@@ -530,7 +531,7 @@ async function resetEq() {
           :class="vocalReduceLevel === 'deep' ? 'bg-rose-500/30 text-rose-200 font-semibold' : 'text-white/55'"
           @click="vocalReduceLevel !== 'deep' && toggleVocalReduceLevel()"
         >
-          🔇 深度消音
+          🔇 {{ bi("深度消音", "Deep") }}
         </button>
       </div>
     </div>
@@ -543,13 +544,13 @@ async function resetEq() {
         :disabled="pitch <= -6"
         @click="doPitch(-1)"
       >
-        ♭ 降调 -1
+        ♭ {{ bi("降调 -1", "Key -1") }}
       </button>
       <button
         class="px-3 py-2 rounded-full text-xs font-mono font-semibold tabular-nums transition-all"
         :class="pitch !== 0 ? 'text-cyan-300' : 'text-white/75'"
         style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08)"
-        title="点击重置回原调"
+        :title="bi('点击重置回原调', 'Reset to original key')"
         @click="doResetPitch"
       >
         Key {{ pitch > 0 ? `+${pitch}` : pitch }}
@@ -560,7 +561,7 @@ async function resetEq() {
         :disabled="pitch >= 6"
         @click="doPitch(1)"
       >
-        ♯ 升调 +1
+        ♯ {{ bi("升调 +1", "Key +1") }}
       </button>
     </div>
 
@@ -571,21 +572,21 @@ async function resetEq() {
         style="background: linear-gradient(135deg, #6366f1, #8b5cf6); box-shadow: 0 0 14px rgba(139,92,246,0.40), inset 0 1px 0 rgba(255,255,255,0.18)"
         @click="doPauseToggle"
       >
-        {{ paused ? "▶ 继续" : "⏸ 暂停" }}
+        {{ paused ? bi("▶ 继续", "▶ Resume") : bi("⏸ 暂停", "⏸ Pause") }}
       </button>
       <button
         class="rounded-full py-2 text-sm font-semibold text-white transition-all active:scale-[0.96]"
         style="background: rgba(244,63,94,0.18); border: 1px solid rgba(244,63,94,0.45); color: #fda4af"
         @click="doStop"
       >
-        ⏹ 停止
+        ⏹ {{ bi("停止", "Stop") }}
       </button>
       <button
         class="rounded-full py-2 text-xs font-medium text-white/85 transition-all active:scale-[0.96]"
         style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08)"
         @click="doExitFullscreen"
       >
-        🗗 退出全屏
+        🗗 {{ bi("退出全屏", "Exit Full") }}
       </button>
     </div>
 
@@ -601,7 +602,7 @@ async function resetEq() {
         "
         @click="setChan('L')"
       >
-        只 L
+        {{ bi("只 L", "Left Only") }}
       </button>
       <button
         class="rounded-full py-2 text-xs font-medium transition-all active:scale-[0.96]"
@@ -613,7 +614,7 @@ async function resetEq() {
         "
         @click="setChan('both')"
       >
-        双声道
+        {{ bi("双声道", "Stereo") }}
       </button>
       <button
         class="rounded-full py-2 text-xs font-medium transition-all active:scale-[0.96]"
@@ -625,7 +626,7 @@ async function resetEq() {
         "
         @click="setChan('R')"
       >
-        只 R
+        {{ bi("只 R", "Right Only") }}
       </button>
     </div>
 
@@ -635,35 +636,35 @@ async function resetEq() {
         style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08)"
         @click="doReplay"
       >
-        ↻ 重唱
+        ↻ {{ bi("重唱", "Replay") }}
       </button>
       <button
         class="rounded-full py-2 text-xs font-medium text-white/85 transition-all active:scale-[0.96]"
         style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08)"
         @click="doReopen"
       >
-        🔁 重开
+        🔁 {{ bi("重开", "Reload") }}
       </button>
       <button
         class="rounded-full py-2 text-xs font-medium text-cyan-200 transition-all active:scale-[0.96]"
         style="background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.28)"
-        title="缓存优先 + 点歌人公平轮转打乱待唱队列"
+        :title="bi('缓存优先 + 点歌人公平轮转打乱待唱队列', 'Fairly shuffle queue prioritizing cached tracks')"
         @click="doShuffle"
       >
-        🔀 打乱
+        🔀 {{ bi("打乱", "Shuffle") }}
       </button>
       <button
         class="rounded-full py-2 text-xs font-medium text-white/85 transition-all active:scale-[0.96]"
         style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08)"
         @click="doSkip"
       >
-        ⏭ 切歌
+        ⏭ {{ bi("切歌", "Next") }}
       </button>
     </div>
 
     <div class="space-y-2 pt-2">
       <div class="flex items-center justify-between text-xs">
-        <span class="text-white/55 font-medium">🔊 音量</span>
+        <span class="text-white/55 font-medium">🔊 {{ bi("音量", "Volume") }}</span>
         <span class="font-mono tabular-nums text-white/85 font-semibold">{{ volume }}%</span>
       </div>
       <div class="flex items-center gap-2">
@@ -705,20 +706,20 @@ async function resetEq() {
           "
           @click="doToggleLyrics"
         >
-          💬 {{ showLyrics ? "歌词：已显示（点隐藏）" : "歌词：已隐藏（点开启）" }}
+          💬 {{ showLyrics ? bi("歌词：已显示（点隐藏）", "Lyrics: On (Tap to hide)") : bi("歌词：已隐藏（点开启）", "Lyrics: Off (Tap to show)") }}
         </button>
       </div>
       <div class="grid grid-cols-5 gap-1.5 text-[11px]">
         <button
           class="rounded-full py-1.5 text-white/80 bg-white/5 border border-white/10 active:scale-95"
-          title="歌词提前 2 秒"
+          :title="bi('歌词提前 2 秒', 'Lyrics 2s earlier')"
           @click="doLyricsOffset(-2)"
         >
           -2s
         </button>
         <button
           class="rounded-full py-1.5 text-white/80 bg-white/5 border border-white/10 active:scale-95"
-          title="歌词提前 0.5 秒"
+          :title="bi('歌词提前 0.5 秒', 'Lyrics 0.5s earlier')"
           @click="doLyricsOffset(-0.5)"
         >
           -0.5s
@@ -726,43 +727,43 @@ async function resetEq() {
         <button
           class="rounded-full py-1.5 font-mono tabular-nums active:scale-95"
           :class="lyricsOffset !== 0 ? 'text-cyan-300 bg-cyan-500/15 border border-cyan-400/35' : 'text-white/65 bg-white/5 border border-white/10'"
-          title="重置时间偏移"
+          :title="bi('重置时间偏移', 'Reset lyrics offset')"
           @click="doResetLyricsOffset"
         >
           {{ lyricsOffset > 0 ? `+${lyricsOffset.toFixed(1)}s` : `${lyricsOffset.toFixed(1)}s` }}
         </button>
         <button
           class="rounded-full py-1.5 text-white/80 bg-white/5 border border-white/10 active:scale-95"
-          title="歌词延后 0.5 秒"
+          :title="bi('歌词延后 0.5 秒', 'Lyrics 0.5s later')"
           @click="doLyricsOffset(0.5)"
         >
           +0.5s
         </button>
         <button
           class="rounded-full py-1.5 text-white/80 bg-white/5 border border-white/10 active:scale-95"
-          title="歌词延后 2 秒"
+          :title="bi('歌词延后 2 秒', 'Lyrics 2s later')"
           @click="doLyricsOffset(2)"
         >
           +2s
         </button>
       </div>
-      <!-- Video Lead: delay audio in Web Audio so burned-in MV subtitles show earlier -->
+      <!-- Video Lead: muted visual overlay video leading ahead of audio -->
       <div class="space-y-1 pt-0.5">
         <div class="flex items-center justify-between text-[11px] text-white/60 px-0.5">
-          <span>🎬 视频提前（非KTV带字MV用）</span>
+          <span>🎬 {{ bi("视频提前（非KTV带字MV用）", "Video Lead (for burned-in lyric MVs)") }}</span>
           <span v-if="videoLead > 0" class="text-amber-300">+{{ videoLead.toFixed(1) }}s</span>
         </div>
         <div class="grid grid-cols-5 gap-1.5 text-[11px]">
           <button
             class="rounded-full py-1.5 text-white/75 bg-white/5 border border-white/10 active:scale-95"
-            title="重置为音画同步"
+            :title="bi('重置为音画同步', 'Reset video/audio sync')"
             @click="doResetVideoLead"
           >
-            同步
+            {{ bi("同步", "Sync") }}
           </button>
           <button
             class="rounded-full py-1.5 text-white/80 bg-white/5 border border-white/10 active:scale-95"
-            title="视频提前减少 0.5 秒"
+            :title="bi('视频提前减少 0.5 秒', 'Video lead -0.5s')"
             @click="doVideoLead(-0.5)"
           >
             -0.5s
@@ -770,21 +771,21 @@ async function resetEq() {
           <button
             class="rounded-full py-1.5 font-mono active:scale-95"
             :class="videoLead > 0 ? 'text-amber-300 bg-amber-500/15 border border-amber-400/40' : 'text-white/65 bg-white/5 border border-white/10'"
-            title="点击重置音画同步"
+            :title="bi('点击重置音画同步', 'Reset video/audio sync')"
             @click="doResetVideoLead"
           >
             +{{ videoLead.toFixed(1) }}s
           </button>
           <button
             class="rounded-full py-1.5 text-white/80 bg-white/5 border border-white/10 active:scale-95"
-            title="视频提前增加 0.5 秒"
+            :title="bi('视频提前增加 0.5 秒', 'Video lead +0.5s')"
             @click="doVideoLead(0.5)"
           >
             +0.5s
           </button>
           <button
             class="rounded-full py-1.5 text-white/80 bg-white/5 border border-white/10 active:scale-95"
-            title="视频提前增加 1 秒"
+            :title="bi('视频提前增加 1 秒', 'Video lead +1.0s')"
             @click="doVideoLead(1)"
           >
             +1.0s
@@ -795,7 +796,7 @@ async function resetEq() {
         <input
           v-model="lyricsQuery"
           type="text"
-          placeholder="歌词不对/找不到？搜歌名重配"
+          :placeholder="bi('歌词不对/找不到？搜歌名重配', 'Wrong lyrics? Search title...')"
           class="flex-1 min-w-0 px-3 py-1.5 rounded-full text-xs bg-white/5 border border-white/10 text-white placeholder-white/40 focus:outline-none focus:border-cyan-400/50"
           @keyup.enter="doSearchLyrics"
         />
@@ -803,7 +804,7 @@ async function resetEq() {
           class="px-3 py-1.5 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 text-white/90 shrink-0"
           @click="doSearchLyrics"
         >
-          搜词
+          {{ bi("搜词", "Find") }}
         </button>
       </div>
 
@@ -814,7 +815,7 @@ async function resetEq() {
       >
         <div class="flex items-center justify-between gap-2">
           <span class="truncate text-white/75">
-            {{ customLyricsActive ? "📝 手机自定义歌词投屏中" : `当前：${lyricsMatchedLabel || "已匹配"}` }}
+            {{ customLyricsActive ? bi("📝 手机自定义歌词投屏中", "📝 Custom lyrics casting") : `${bi("当前：", "Matched: ")}${lyricsMatchedLabel || bi("已匹配", "Matched")}` }}
           </span>
           <div v-if="lyricsCandidates.length > 0" class="flex items-center gap-1 shrink-0">
             <button
@@ -830,7 +831,7 @@ async function resetEq() {
               class="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/35"
               @click="candidatesOpen = !candidatesOpen"
             >
-              选版本 {{ lyricsCandIdx + 1 }}/{{ lyricsCandidates.length }} {{ candidatesOpen ? "▴" : "▾" }}
+              {{ bi("选版本", "Ver") }} {{ lyricsCandIdx + 1 }}/{{ lyricsCandidates.length }} {{ candidatesOpen ? "▴" : "▾" }}
             </button>
             <button
               v-if="lyricsCandidates.length > 1"
@@ -857,7 +858,7 @@ async function resetEq() {
           >
             <span class="truncate">{{ i + 1 }}. {{ c.title }}<span v-if="c.artist" class="text-white/50"> - {{ c.artist }}</span></span>
             <span class="shrink-0 text-[10px] font-mono text-white/55">
-              {{ c.source }}·{{ c.synced_count > 0 ? `${c.synced_count}行` : "纯文本" }}
+              {{ c.source }}·{{ c.synced_count > 0 ? `${c.synced_count}${bi("行", "L")}` : bi("纯文本", "Plain") }}
             </span>
           </button>
         </div>
@@ -870,14 +871,14 @@ async function resetEq() {
           class="rounded-full py-1.5 bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 active:scale-95"
           @click="stepPlainLyrics(-1)"
         >
-          ⬆ 提词上一句
+          ⬆ {{ bi("提词上一句", "Prev Line") }}
         </button>
         <button
           type="button"
           class="rounded-full py-1.5 bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 active:scale-95"
           @click="stepPlainLyrics(1)"
         >
-          ⬇ 提词下一句
+          ⬇ {{ bi("提词下一句", "Next Line") }}
         </button>
       </div>
 
@@ -888,14 +889,14 @@ async function resetEq() {
           class="w-full flex items-center justify-between text-[11px] text-white/80 hover:text-white"
           @click="customLyricsOpen = !customLyricsOpen"
         >
-          <span>📝 手机贴大段歌词直接投屏（终极备用）</span>
+          <span>📝 {{ bi("手机贴大段歌词直接投屏（终极备用）", "Paste Custom Lyrics to TV (Backup)") }}</span>
           <span>{{ customLyricsOpen ? "▾" : "▸" }}</span>
         </button>
         <div v-if="customLyricsOpen" class="space-y-2 pt-1">
           <textarea
             v-model="customLyricsText"
             rows="5"
-            placeholder="从 QQ音乐 / 网易云 / 浏览器复制整段歌词粘到这里（支持纯文本换行或带 [00:12.00] 的 LRC）..."
+            :placeholder="bi('从 QQ音乐 / 网易云 / 浏览器复制整段歌词粘到这里（支持纯文本换行或带 [00:12.00] 的 LRC）...', 'Paste plain lyrics or [00:12.00] LRC lines here...')"
             class="w-full rounded-xl p-2.5 text-xs bg-black/35 border border-white/15 text-white placeholder-white/35 focus:outline-none focus:border-cyan-400/50 resize-y"
           ></textarea>
           <div class="flex items-center gap-2">
@@ -905,7 +906,7 @@ async function resetEq() {
               style="background: linear-gradient(135deg, #06b6d4, #6366f1)"
               @click="sendCustomLyrics"
             >
-              📺 投屏到电视
+              📺 {{ bi("投屏到电视", "Cast to TV") }}
             </button>
             <button
               v-if="customLyricsActive"
@@ -913,7 +914,7 @@ async function resetEq() {
               class="px-3 py-2 rounded-full text-xs text-white/75 bg-white/10 hover:bg-white/20"
               @click="clearCustomLyrics"
             >
-              恢复匹配
+              {{ bi("恢复匹配", "Restore Auto") }}
             </button>
           </div>
         </div>
@@ -926,7 +927,7 @@ async function resetEq() {
         class="w-full flex items-center justify-between text-[11px] text-muted hover:text-white transition-colors"
         @click="eqOpen = !eqOpen"
       >
-        <span>🎚 音效 (低/中/高频)</span>
+        <span>🎚 {{ bi("音效 (低/中/高频)", "EQ (Low / Mid / High)") }}</span>
         <span class="tabular-nums">
           {{ eqLow }} / {{ eqMid }} / {{ eqHigh }} dB
           <span class="ml-1">{{ eqOpen ? "▾" : "▸" }}</span>
@@ -934,7 +935,7 @@ async function resetEq() {
       </button>
       <div v-if="eqOpen" class="space-y-1.5">
         <div class="grid grid-cols-[1.5rem_1fr_2.25rem] items-center gap-2">
-          <span class="text-[11px] text-muted">低</span>
+          <span class="text-[11px] text-muted">{{ bi("低", "L") }}</span>
           <input
             v-model.number="eqLow"
             type="range" min="-12" max="12" step="1"
@@ -943,7 +944,7 @@ async function resetEq() {
           <span class="text-[11px] tabular-nums text-right">{{ eqLow }}</span>
         </div>
         <div class="grid grid-cols-[1.5rem_1fr_2.25rem] items-center gap-2">
-          <span class="text-[11px] text-muted">中</span>
+          <span class="text-[11px] text-muted">{{ bi("中", "M") }}</span>
           <input
             v-model.number="eqMid"
             type="range" min="-12" max="12" step="1"
@@ -952,7 +953,7 @@ async function resetEq() {
           <span class="text-[11px] tabular-nums text-right">{{ eqMid }}</span>
         </div>
         <div class="grid grid-cols-[1.5rem_1fr_2.25rem] items-center gap-2">
-          <span class="text-[11px] text-muted">高</span>
+          <span class="text-[11px] text-muted">{{ bi("高", "H") }}</span>
           <input
             v-model.number="eqHigh"
             type="range" min="-12" max="12" step="1"
@@ -964,7 +965,7 @@ async function resetEq() {
           class="btn-ghost text-[11px] py-1 w-full"
           @click="resetEq"
         >
-          归零 / 关闭 EQ
+          {{ bi("归零 / 关闭 EQ", "Reset / Disable EQ") }}
         </button>
       </div>
     </div>

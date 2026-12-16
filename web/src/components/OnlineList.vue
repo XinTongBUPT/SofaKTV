@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref, watch, computed } from "vue";
 import { api, type OnlineResult, type OnlineHotCategory } from "../lib/api";
 import { onWs } from "../lib/ws";
+import { bi } from "../lib/i18n";
 
 const props = withDefaults(defineProps<{ compact?: boolean }>(), {
   compact: false,
@@ -41,20 +42,20 @@ const availableSources = computed(() => {
     list.push({ id: "yt", label: "▶ YouTube" });
   }
   if (!status.value || status.value.bilibili_enabled !== false) {
-    list.push({ id: "bili", label: "📺 B站" });
+    list.push({ id: "bili", label: bi("📺 B站", "📺 Bilibili") });
   }
   if (status.value?.douyin_enabled) {
-    list.push({ id: "dy", label: "🎵 抖音" });
+    list.push({ id: "dy", label: bi("🎵 抖音", "🎵 Douyin") });
   }
   return list;
 });
 
-const HOT_TABS: Array<{ id: OnlineHotCategory; label: string }> = [
-  { id: "new", label: "新歌速递" },
-  { id: "zh", label: "华语KTV" },
-  { id: "en", label: "英文Party" },
-  { id: "hk", label: "粤语经典" },
-];
+const HOT_TABS = computed<Array<{ id: OnlineHotCategory; label: string }>>(() => [
+  { id: "new", label: bi("新歌速递", "New Hits") },
+  { id: "zh", label: bi("华语KTV", "Mandopop KTV") },
+  { id: "en", label: bi("英文Party", "English Party") },
+  { id: "hk", label: bi("粤语经典", "Cantopop") },
+]);
 
 async function loadStatus() {
   try {
@@ -254,10 +255,10 @@ const displayResults = computed(() => {
         class="input flex-1"
         :placeholder="
           source === 'dy'
-            ? '粘贴抖音视频链接（v.douyin.com / douyin.com/video/...）'
+            ? bi('粘贴抖音视频链接（v.douyin.com / douyin.com/video/...）', 'Paste Douyin video URL...')
             : source === 'bili'
-              ? 'B站免梯子搜歌名 / 歌手 / 伴奏'
-              : '搜歌名 / 歌手（支持新歌与英文歌）'
+              ? bi('B站免梯子搜歌名 / 歌手 / 伴奏', 'Search Bilibili song / artist / KTV')
+              : bi('搜歌名 / 歌手（支持新歌与英文歌）', 'Search song or artist...')
         "
         autocomplete="off"
         spellcheck="false"
@@ -282,10 +283,10 @@ const displayResults = computed(() => {
                 border: '1px solid rgba(255,255,255,0.08)',
               }
         "
-        title="开启后搜索自动优先匹配 KTV 伴奏版"
+        :title="bi('开启后搜索自动优先匹配 KTV 伴奏版', 'Prioritize KTV / instrumental results')"
         @click="ktvMode = !ktvMode"
       >
-        {{ props.compact ? "🎤 KTV" : "🎤 伴奏优先" }}
+        {{ props.compact ? "🎤 KTV" : bi("🎤 伴奏优先", "🎤 KTV First") }}
       </button>
     </div>
 
@@ -314,7 +315,7 @@ const displayResults = computed(() => {
     </div>
 
     <div v-if="showInstallHint" class="card text-xs text-amber-300 space-y-2">
-      <div class="font-semibold">线上模式需要 yt-dlp</div>
+      <div class="font-semibold">{{ bi("线上模式需要 yt-dlp", "Online search requires yt-dlp") }}</div>
       <div class="text-white/60">
         Win: <code>winget install yt-dlp.yt-dlp</code><br />
         mac: <code>brew install yt-dlp</code>
@@ -329,12 +330,12 @@ const displayResults = computed(() => {
       <h2 class="text-lg font-bold tracking-tight">
         {{
           source === "dy"
-            ? "粘贴抖音链接"
+            ? bi("粘贴抖音链接", "Paste Douyin Link")
             : mode === "hot"
               ? source === "bili"
-                ? "B站热门 KTV"
-                : "YouTube 热门音乐"
-              : "搜索结果"
+                ? bi("B站热门 KTV", "Bilibili Hot KTV")
+                : bi("YouTube 热门音乐", "YouTube Trending")
+              : bi("搜索结果", "Search Results")
         }}
       </h2>
       <span v-if="results.length" class="text-white/40 text-xs tabular-nums">
@@ -342,7 +343,7 @@ const displayResults = computed(() => {
       </span>
     </div>
 
-    <div v-if="loading" class="text-white/55 text-sm">加载中...</div>
+    <div v-if="loading" class="text-white/55 text-sm">{{ bi("加载中...", "Loading...") }}</div>
 
     <ul v-if="displayResults.length" class="space-y-2">
       <li
@@ -387,14 +388,14 @@ const displayResults = computed(() => {
                 class="px-1.5 py-px rounded text-[10px] font-medium text-emerald-300 shrink-0"
                 style="background: rgba(16,185,129,0.18); border: 1px solid rgba(16,185,129,0.35)"
               >
-                ⚡ 秒播
+                ⚡ {{ bi("秒播", "Cached") }}
               </span>
               <span
                 v-if="isAccompanimentTitle(r.title)"
                 class="px-1.5 py-px rounded text-[10px] font-medium text-fuchsia-300 shrink-0"
                 style="background: rgba(217,70,239,0.15); border: 1px solid rgba(217,70,239,0.3)"
               >
-                🎹 伴奏
+                🎹 {{ bi("伴奏", "Inst") }}
               </span>
               <span v-if="r.duration_seconds" class="font-mono tabular-nums shrink-0 text-white/60">
                 {{ fmtDuration(r.duration_seconds) }}
@@ -404,7 +405,7 @@ const displayResults = computed(() => {
             <div class="flex items-center gap-1.5 shrink-0">
               <button
                 v-if="!queuedIds.has(`${r.source}/${r.video_id}`)"
-                aria-label="置顶"
+                :aria-label="bi('置顶', 'Play next')"
                 class="w-7 h-7 rounded-full grid place-items-center text-xs text-white/75 hover:text-white transition-colors"
                 style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1)"
                 @click="pickResult(r, true)"
@@ -435,7 +436,7 @@ const displayResults = computed(() => {
                 @click="pickResult(r, false)"
               >
                 {{
-                  queuedIds.has(`${r.source}/${r.video_id}`) ? "已点" : "点歌"
+                  queuedIds.has(`${r.source}/${r.video_id}`) ? bi("已点", "Queued") : bi("点歌", "Sing")
                 }}
               </button>
             </div>
@@ -477,22 +478,22 @@ const displayResults = computed(() => {
                 class="px-1.5 py-px rounded text-[10px] font-medium text-emerald-300 shrink-0"
                 style="background: rgba(16,185,129,0.18); border: 1px solid rgba(16,185,129,0.35)"
               >
-                ⚡ 秒播
+                ⚡ {{ bi("秒播", "Cached") }}
               </span>
               <span
                 v-if="isAccompanimentTitle(r.title)"
                 class="px-1.5 py-px rounded text-[10px] font-medium text-fuchsia-300 shrink-0"
                 style="background: rgba(217,70,239,0.15); border: 1px solid rgba(217,70,239,0.3)"
               >
-                🎹 伴奏
+                🎹 {{ bi("伴奏", "Inst") }}
               </span>
-              <span class="truncate">{{ r.channel || (r.source === "yt" ? "YouTube" : r.source === "bili" ? "B站" : "抖音") }}</span>
+              <span class="truncate">{{ r.channel || (r.source === "yt" ? "YouTube" : r.source === "bili" ? bi("B站", "Bilibili") : bi("抖音", "Douyin")) }}</span>
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button
               v-if="!queuedIds.has(`${r.source}/${r.video_id}`)"
-              aria-label="置顶"
+              :aria-label="bi('置顶', 'Play next')"
               class="w-9 h-9 rounded-full grid place-items-center text-white/70 hover:text-white transition-colors"
               style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08)"
               @click="pickResult(r, true)"
@@ -537,10 +538,10 @@ const displayResults = computed(() => {
     >
       <div class="text-3xl">🌐</div>
       <div v-if="source === 'dy'">
-        抖音不支持搜索<br />
-        请在抖音 app 复制视频链接粘进上方
+        {{ bi("抖音不支持搜索", "Douyin search is unavailable") }}<br />
+        {{ bi("请在抖音 app 复制视频链接粘进上方", "Copy a video URL from Douyin and paste it above") }}
       </div>
-      <div v-else>没找到</div>
+      <div v-else>{{ bi("没找到", "No results") }}</div>
     </div>
   </div>
 </template>

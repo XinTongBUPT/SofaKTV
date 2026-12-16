@@ -2,6 +2,7 @@
 import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "../lib/api";
+import { bi } from "../lib/i18n";
 
 withDefaults(
   defineProps<{
@@ -50,15 +51,15 @@ function openAll() {
 <template>
   <div class="space-y-3">
     <div class="flex items-baseline justify-between">
-      <h3 class="h-section">流行歌手</h3>
+      <h3 class="h-section">{{ bi("流行歌手", "Popular Artists") }}</h3>
       <button
         class="text-xs text-white/50 hover:text-white transition-colors flex items-center gap-1"
         @click="openAll"
       >
-        全部 <span aria-hidden="true">→</span>
+        {{ bi("全部", "All") }} <span aria-hidden="true">→</span>
       </button>
     </div>
-    <div v-if="!items.length" class="text-xs text-white/40">尚未抓取头像</div>
+    <div v-if="!items.length" class="text-xs text-white/40">{{ bi("尚未抓取头像", "No artist portraits yet") }}</div>
     <div
       v-else
       class="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1 scroll-smooth"

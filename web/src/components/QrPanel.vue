@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { api } from "../lib/api";
+import { bi } from "../lib/i18n";
 
 withDefaults(
   defineProps<{
@@ -50,15 +51,15 @@ onMounted(() => refresh());
       />
     </div>
     <div class="min-w-0 flex-1 space-y-1">
-      <div class="text-sm font-semibold">📱 手机扫码点歌</div>
-      <div class="text-[11px] text-white/55">微信 / 浏览器扫一扫加入队列</div>
+      <div class="text-sm font-semibold">📱 {{ bi("手机扫码点歌", "Scan to Queue") }}</div>
+      <div class="text-[11px] text-white/55">{{ bi("微信 / 浏览器扫一扫加入队列", "Scan with phone camera or browser") }}</div>
       <div v-if="qr" class="text-[11px] text-cyan-300/85 font-mono truncate">
         {{ qr.url }}
       </div>
       <div
         v-if="qr?.local_domain_url"
         class="text-[10px] text-white/55 font-mono truncate"
-        title="同 WiFi 电脑可直接用该固定域名打开"
+        :title="bi('同 WiFi 电脑可直接用该固定域名打开', 'Open on any device in the same Wi-Fi')"
       >
         {{ qr.local_domain_url }}
       </div>
@@ -71,8 +72,8 @@ onMounted(() => refresh());
     class="card p-5 space-y-4"
   >
     <div class="text-center space-y-0.5">
-      <div class="text-base font-semibold">扫码点歌</div>
-      <div v-if="qr?.remote" class="text-xs text-white/55">手机流量也能加入 · 需输入房间口令</div>
+      <div class="text-base font-semibold">{{ bi("扫码点歌", "Scan to Sing") }}</div>
+      <div v-if="qr?.remote" class="text-xs text-white/55">{{ bi("手机流量也能加入 · 需输入房间口令", "Works on cellular data · Room passcode required") }}</div>
       <div class="text-[11px] text-white/45 tracking-[0.25em]">SCAN TO SING</div>
     </div>
 
@@ -86,7 +87,7 @@ onMounted(() => refresh());
           class="text-[10px] uppercase tracking-[0.2em] font-bold inline-block px-2 py-0.5 rounded-full"
           style="background: rgba(34,211,238,0.15); color: #67e8f9; border: 1px solid rgba(34,211,238,0.35)"
         >
-          ① 连 WiFi
+          ① {{ bi("连 WiFi", "WiFi") }}
         </div>
         <div class="bg-white p-2 rounded-xl shadow-deep mx-auto w-fit">
           <img
@@ -105,7 +106,7 @@ onMounted(() => refresh());
           class="text-[10px] uppercase tracking-[0.2em] font-bold inline-block px-2 py-0.5 rounded-full"
           style="background: rgba(255,46,107,0.15); color: #ff7aa1; border: 1px solid rgba(255,46,107,0.35)"
         >
-          ② 点歌
+          ② {{ bi("点歌", "Queue") }}
         </div>
         <div class="bg-white p-2 rounded-xl shadow-deep mx-auto w-fit">
           <img
@@ -134,15 +135,15 @@ onMounted(() => refresh());
       </div>
       <div v-if="qr" class="text-xs text-white/55 font-mono">{{ qr.url }}</div>
       <div v-if="qr?.local_domain_url" class="text-[11px] text-cyan-300/80 font-mono">
-        同 WiFi 电脑可用：{{ qr.local_domain_url }}
+        {{ bi("同 WiFi 电脑可用：", "LAN URL: ") }}{{ qr.local_domain_url }}
       </div>
     </div>
   </div>
 
   <!-- CARD: phone size (compact, dual or single) -->
   <div v-else class="card text-center space-y-2 p-4">
-    <div class="font-semibold text-sm">扫码点歌</div>
-    <div v-if="qr?.remote" class="text-xs text-white/55">手机流量也能加入 · 需输入房间口令</div>
+    <div class="font-semibold text-sm">{{ bi("扫码点歌", "Scan to Sing") }}</div>
+    <div v-if="qr?.remote" class="text-xs text-white/55">{{ bi("手机流量也能加入 · 需输入房间口令", "Works on cellular data · Room passcode required") }}</div>
     <div v-if="wifi?.configured" class="grid grid-cols-2 gap-2">
       <div class="space-y-1">
         <div class="text-[9px] font-bold" style="color: #67e8f9">① WiFi</div>
@@ -154,7 +155,7 @@ onMounted(() => refresh());
         />
       </div>
       <div class="space-y-1">
-        <div class="text-[9px] font-bold" style="color: #ff7aa1">② 点歌</div>
+        <div class="text-[9px] font-bold" style="color: #ff7aa1">② {{ bi("点歌", "Queue") }}</div>
         <img
           v-if="qr"
           :src="qr.qr_data_url"

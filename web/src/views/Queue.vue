@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api, type HistoryItem } from "../lib/api";
 import { onWs, type ManagerTask } from "../lib/ws";
 import QueueList from "../components/QueueList.vue";
+import { bi } from "../lib/i18n";
 
 type Tab = "queue" | "history" | "downloads";
 const tab = ref<Tab>("queue");
@@ -110,7 +111,7 @@ onMounted(() => {
 onUnmounted(() => unsub?.());
 
 async function abortDownloads() {
-  if (!confirm("取消所有正在下载的任务?")) return;
+  if (!confirm(bi("取消所有正在下载的任务?", "Cancel all active downloads?"))) return;
   aborting.value = true;
   try {
     await api.abortDownloads();
@@ -148,7 +149,7 @@ function statusIcon(state: ManagerTask["state"]): string {
         :class="tab === 'queue' ? 'text-white' : 'text-white/45'"
         @click="tab = 'queue'"
       >
-        播放队列
+        {{ bi("播放队列", "Queue") }}
         <span class="ml-1 text-xs font-normal tabular-nums opacity-70">
           {{ queueLength }}
         </span>
@@ -163,7 +164,7 @@ function statusIcon(state: ManagerTask["state"]): string {
         :class="tab === 'history' ? 'text-white' : 'text-white/45'"
         @click="tab = 'history'; loadHistory()"
       >
-        已唱回顾
+        {{ bi("已唱回顾", "History") }}
         <span
           v-if="historyItems.length > 0"
           class="ml-1 text-xs font-normal tabular-nums opacity-70"
@@ -181,7 +182,7 @@ function statusIcon(state: ManagerTask["state"]): string {
         :class="tab === 'downloads' ? 'text-white' : 'text-white/45'"
         @click="tab = 'downloads'"
       >
-        正在下载
+        {{ bi("正在下载", "Downloads") }}
         <span
           v-if="counts.downloading + counts.queued > 0"
           class="ml-1 text-xs font-normal tabular-nums"
@@ -207,10 +208,10 @@ function statusIcon(state: ManagerTask["state"]): string {
     <!-- ===== Session history tab ===== -->
     <div v-else-if="tab === 'history'" class="space-y-2">
       <div v-if="historyLoading && !historyItems.length" class="text-sm text-muted">
-        加载中...
+        {{ bi("加载中...", "Loading...") }}
       </div>
       <div v-else-if="!historyItems.length" class="text-center text-muted text-sm py-10">
-        还没有唱完的歌，唱完一首会出现在这里
+        {{ bi("还没有唱完的歌，唱完一首会出现在这里", "No finished songs yet") }}
       </div>
       <ul v-else class="space-y-2">
         <li
@@ -226,7 +227,7 @@ function statusIcon(state: ManagerTask["state"]): string {
                 class="px-1.5 py-px rounded text-[10px] font-semibold text-amber-300"
                 style="background: rgba(251,191,36,0.14); border: 1px solid rgba(251,191,36,0.35)"
               >
-                {{ h.rank }} · {{ h.score }}分
+                {{ h.rank }} · {{ h.score }}{{ bi("分", " pts") }}
               </span>
               <span v-if="h.added_by && !h.added_by.startsWith('c-')">{{ h.added_by }}</span>
               <span class="truncate">{{ h.song.artist }}</span>
@@ -236,23 +237,23 @@ function statusIcon(state: ManagerTask["state"]): string {
             <button
               v-if="h.song.cached && h.song.cloud_path?.startsWith('online://')"
               class="text-[11px] text-white/45 hover:text-rose-300 px-2 py-1 rounded"
-              title="删除这个缓存版本"
+              :title="bi('删除这个缓存版本', 'Delete cached file')"
               @click="deleteHistoryCache(h)"
             >
-              删缓存
+              {{ bi("删缓存", "Uncache") }}
             </button>
             <button
               class="text-[11px] text-white/75 hover:text-white px-2.5 py-1 rounded-full bg-white/5 border border-white/10"
               @click="requeueHistory(h, true)"
             >
-              ↑ 置顶
+              ↑ {{ bi("置顶", "Top") }}
             </button>
             <button
               class="text-[11px] text-white px-3 py-1 rounded-full font-medium"
               style="background: linear-gradient(135deg, #ff2e6b, #d946ef)"
               @click="requeueHistory(h, false)"
             >
-              再点
+              {{ bi("再点", "Again") }}
             </button>
           </div>
         </li>
@@ -263,23 +264,23 @@ function statusIcon(state: ManagerTask["state"]): string {
     <div v-else-if="tab === 'downloads'">
       <div class="grid grid-cols-4 gap-2 text-sm mb-3">
         <div class="bg-white/5 rounded p-2 text-center">
-          <div class="text-xs text-muted">排队</div>
+          <div class="text-xs text-muted">{{ bi("排队", "Queued") }}</div>
           <div class="text-lg font-mono">{{ counts.queued }}</div>
         </div>
         <div class="bg-white/5 rounded p-2 text-center">
-          <div class="text-xs text-muted">下载中</div>
+          <div class="text-xs text-muted">{{ bi("下载中", "Active") }}</div>
           <div class="text-lg font-mono text-blue-400">
             {{ counts.downloading }}
           </div>
         </div>
         <div class="bg-white/5 rounded p-2 text-center">
-          <div class="text-xs text-muted">完成</div>
+          <div class="text-xs text-muted">{{ bi("完成", "Done") }}</div>
           <div class="text-lg font-mono text-green-400">
             {{ counts.done + counts.skipped }}
           </div>
         </div>
         <div class="bg-white/5 rounded p-2 text-center">
-          <div class="text-xs text-muted">失败</div>
+          <div class="text-xs text-muted">{{ bi("失败", "Failed") }}</div>
           <div class="text-lg font-mono text-red-400">{{ counts.failed }}</div>
         </div>
       </div>
@@ -290,11 +291,11 @@ function statusIcon(state: ManagerTask["state"]): string {
         :disabled="aborting"
         @click="abortDownloads"
       >
-        {{ aborting ? "..." : "取消所有" }}
+        {{ aborting ? "..." : bi("取消所有", "Cancel All") }}
       </button>
 
       <div v-if="!taskList.length" class="text-center text-muted text-sm mt-8">
-        暂无下载任务。
+        {{ bi("暂无下载任务。", "No download tasks.") }}
       </div>
       <ul v-else class="space-y-2">
         <li v-for="t in taskList" :key="t.id" class="card space-y-1">
@@ -315,8 +316,8 @@ function statusIcon(state: ManagerTask["state"]): string {
               <template v-else-if="t.state === 'done'">
                 {{ fmtBytes(t.bytesWritten) }}
               </template>
-              <template v-else-if="t.state === 'skipped'">已存在</template>
-              <template v-else-if="t.state === 'failed'">失败</template>
+              <template v-else-if="t.state === 'skipped'">{{ bi("已存在", "Cached") }}</template>
+              <template v-else-if="t.state === 'failed'">{{ bi("失败", "Failed") }}</template>
               <template v-else>{{ fmtBytes(t.size_bytes) }}</template>
             </span>
           </div>

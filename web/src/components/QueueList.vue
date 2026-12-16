@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api, type QueueItem, type DownloadTask } from "../lib/api";
 import { onWs } from "../lib/ws";
+import { bi } from "../lib/i18n";
 
 withDefaults(
   defineProps<{
@@ -57,7 +58,7 @@ async function shuffleAll() {
   try {
     const res = await api.shuffleQueue();
     items.value = res.items;
-    shuffleNotice.value = "已按缓存优先 + 点歌人轮转打乱";
+    shuffleNotice.value = bi("已按缓存优先 + 点歌人轮转打乱", "Shuffled (cached first + fair rotation)");
     setTimeout(() => {
       shuffleNotice.value = "";
     }, 1800);
@@ -72,10 +73,10 @@ function pct(t: DownloadTask | null): number {
 }
 function dlLabel(t: DownloadTask | null): string {
   if (!t) return "";
-  if (t.status === "done") return "已缓存";
-  if (t.status === "pending") return "排队";
+  if (t.status === "done") return bi("已缓存", "Cached");
+  if (t.status === "pending") return bi("排队", "Queued");
   if (t.status === "downloading") return `${pct(t)}%`;
-  if (t.status === "failed") return "失败";
+  if (t.status === "failed") return bi("失败", "Failed");
   return "";
 }
 function dlClass(t: DownloadTask | null): string {
@@ -94,8 +95,8 @@ function dlClass(t: DownloadTask | null): string {
       class="text-center py-12 space-y-3"
     >
       <div class="text-5xl opacity-60">🎵</div>
-      <div class="text-base font-medium text-white/75">队列空空如也</div>
-      <div class="text-xs text-white/40">去搜歌 tab 点几首开始吧</div>
+      <div class="text-base font-medium text-white/75">{{ bi("队列空空如也", "Queue is empty") }}</div>
+      <div class="text-xs text-white/40">{{ bi("去搜歌 tab 点几首开始吧", "Search for songs to add them to the queue") }}</div>
     </div>
 
     <div v-if="error" class="text-rose-400 text-sm">{{ error }}</div>
@@ -113,10 +114,10 @@ function dlClass(t: DownloadTask | null): string {
               : 'background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06)'
           "
           :disabled="!canShuffle"
-          :title="canShuffle ? '缓存优先 + 点歌人公平轮转打乱后续队列' : '至少需要 2 首待唱歌曲才能打乱'"
+          :title="canShuffle ? bi('缓存优先 + 点歌人公平轮转打乱后续队列', 'Fairly shuffle queue prioritizing cached tracks') : bi('至少需要 2 首待唱歌曲才能打乱', 'Need at least 2 upcoming songs to shuffle')"
           @click="shuffleAll"
         >
-          🔀 随机打乱
+          🔀 {{ bi("随机打乱", "Shuffle") }}
         </button>
       </div>
     </div>
@@ -152,21 +153,21 @@ function dlClass(t: DownloadTask | null): string {
                 class="px-1.5 py-px rounded text-[10px] font-medium text-emerald-300 shrink-0"
                 style="background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.35)"
               >
-                ⚡ 秒播
+                ⚡ {{ bi("秒播", "Cached") }}
               </span>
               <span
                 v-else-if="it.song.cloud_path?.startsWith('online://')"
                 class="px-1.5 py-px rounded text-[10px] text-amber-300/90 shrink-0"
                 style="background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.3)"
               >
-                预缓存中
+                {{ bi("预缓存中", "Caching") }}
               </span>
               <span
                 v-if="it.song.audio_layout === 'dual-L' || it.song.audio_layout === 'dual-R'"
                 class="px-1.5 py-px rounded text-[10px] font-medium text-cyan-200 shrink-0"
                 style="background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3)"
               >
-                🎹 纯伴奏轨
+                🎹 {{ bi("纯伴奏轨", "Dual-Ch Inst") }}
               </span>
               <span class="truncate">
                 {{ it.song.artist }}<span v-if="it.song.lang"> · {{ it.song.lang }}</span>
@@ -189,13 +190,13 @@ function dlClass(t: DownloadTask | null): string {
               class="text-[11px] text-muted hover:text-white px-2 py-1 rounded transition-colors"
               @click="toTop(it)"
             >
-              ↑ 置顶
+              ↑ {{ bi("置顶", "Top") }}
             </button>
             <button
               class="text-[11px] text-muted hover:text-rose-400 px-2 py-1 rounded transition-colors"
               @click="remove(it)"
             >
-              删除
+              {{ bi("删除", "Remove") }}
             </button>
           </div>
           <div
