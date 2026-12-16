@@ -42,9 +42,10 @@
 
 ## 🚀 快速开始
 
-### 0. 前置依赖
+### 0. 前置依赖（只需装一次）
 
-- **Node.js >= 22**（使用内置 `node:sqlite`，免原生编译）
+- **Node.js >= 22**（必需）：去 [nodejs.org](https://nodejs.org/) 下载安装 LTS 安装包，或命令行 `brew install node` / `winget install OpenJS.NodeJS.LTS`
+- **Git**（用于一键自动更新）：macOS 运行 `xcode-select --install` 或装 Homebrew 自带；Windows 安装 [Git for Windows](https://git-scm.com/download/win)
 - **yt-dlp**（YouTube / B站搜歌与缓存必需）
   - macOS: `brew install yt-dlp`
   - Windows: `winget install yt-dlp.yt-dlp`
@@ -54,28 +55,33 @@
   - Windows: `winget install Gyan.FFmpeg`
 - **OpenList / mpv**（均已改为可选：仅当你使用网盘挂载曲库或想切回传统 `mpv` 独立窗口模式时才需要）
 
-### 1. 克隆与安装
+---
+
+### 1. 给朋友的一键傻瓜式安装与启动（推荐）
+
+只需要首次帮忙把代码下载下来，以后**全程双击图标即可使用和自动更新**：
+
+1. **首次下载仓库**（打开终端 / PowerShell 执行一次）：
+   ```bash
+   git clone https://github.com/XinTongBUPT/SofaKTV.git
+   ```
+   > ⚠️ **不要点 GitHub 的 "Download ZIP"**：ZIP 包里没有 `.git` 目录，无法自动拉取后续更新。
+2. **创建桌面快捷方式**：
+   - **macOS**：打开 `SofaKTV` 文件夹，右键 **`SofaKTV.command`** →「制作替身」，把替身拖到桌面。（首次若遇到系统安全提示，右键该文件 → 点「打开」一次即可）
+   - **Windows**：打开 `SofaKTV` 文件夹，右键 **`SofaKTV.bat`** →「发送到 → 桌面快捷方式」。（若弹出 SmartScreen 提示，点「更多信息 → 仍要运行」）
+3. **日常开唱 & 一键更新**：
+   - **启动**：双击桌面上的 `SofaKTV` 图标，首次会自动完成依赖安装与前端构建（约 1 分钟），随后会自动弹出浏览器打开 `/tv` 大屏。
+   - **更新到最新版**：只要你看到有新版本发布，**先关掉原来的运行窗口，再重新双击一次 `SofaKTV` 图标**——它会自动 `git pull` 拉取最新代码、按需更新构建并启动新版。
+   - **关闭服务**：直接关掉弹出的终端 / 黑框窗口即可。
+
+---
+
+### 2. 命令行方式（开发者适用）
 
 ```bash
-git clone <你的仓库地址>
-cd ktv
-npm run setup
-```
-
-`npm run setup` 会安装前后端依赖并打包前端页面到 `web/dist/`。
-
-> 如果你也需要使用 OpenList 连接百度网盘/NAS，可改运行 `npm run setup:openlist` 顺带下载 OpenList 二进制。
-
-### 2. 启动服务（支持小白双击启动 & 自动更新）
-
-**方式 A：双击直接启动（推荐给不太会命令行的朋友）**
-- **macOS**：直接双击仓库根目录的 **`SofaKTV.command`**（可右键制作替身拖到桌面）。
-  > 首次下载如果是从 GitHub 点 ZIP 解压（没有 `.git`），建议还是先用一次 `git clone` 下载仓库，这样以后每次双击 `SofaKTV.command` 都会**自动 `git pull` 拉取最新更新**、必要时自动重装依赖和重建前端，然后自动弹出浏览器进入 `/tv` 大屏！
-- **Windows**：直接双击仓库根目录的 **`SofaKTV.bat`**（或旧版 `KTV.bat`，可右键「发送到 → 桌面快捷方式」），同样会在启动时自动检查 GitHub 更新、构建并弹出 `/tv` 大屏。
-
-**方式 B：命令行启动**
-
-```bash
+git clone https://github.com/XinTongBUPT/SofaKTV.git
+cd SofaKTV
+npm run setup     # 如需 OpenList 网盘支持改用 npm run setup:openlist
 npm start
 ```
 
