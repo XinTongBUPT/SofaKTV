@@ -252,7 +252,7 @@ const displayResults = computed(() => {
     <div class="flex items-center gap-2">
       <input
         v-model="q"
-        class="input flex-1"
+        class="input flex-1 min-w-0"
         :placeholder="
           source === 'dy'
             ? bi('粘贴抖音视频链接（v.douyin.com / douyin.com/video/...）', 'Paste Douyin video URL...')
@@ -286,7 +286,7 @@ const displayResults = computed(() => {
         :title="bi('开启后搜索自动优先匹配 KTV 伴奏版', 'Prioritize KTV / instrumental results')"
         @click="ktvMode = !ktvMode"
       >
-        {{ props.compact ? "🎤 KTV" : bi("🎤 伴奏优先", "🎤 KTV First") }}
+        {{ props.compact ? bi("🎤 伴奏", "🎤 Inst") : bi("🎤 伴奏优先", "🎤 KTV First") }}
       </button>
     </div>
 
