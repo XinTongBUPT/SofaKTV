@@ -101,6 +101,11 @@ Startup logs print your local and LAN URLs:
 - **Admin Dashboard**: `http://localhost:8080/admin`
 - **`/tv` Keyboard Shortcuts**: `Space` Play/Pause · `F` Fullscreen · `N` Next · `V` Toggle Vocals · `L` Toggle Lyrics · `Q` Toggle Fullscreen QR
 
+> [!NOTE]
+> **Why does the `/tv` screen have fewer buttons than the phone UI?**  
+> `/tv` is designed as an **unobstructed living-room stage screen**, keeping only essential live controls (playback, vocal reduction, L/R channels, key shift, lyric timing offset, video lead, volume, and the quick-queue sidebar). Full remote tools—such as the **3-band EQ, full lyric candidate picker, manual line-by-line prompter, paste-to-TV custom lyrics, Stop/Reload, Sing History, and Downloads monitor**—live in the phone UI (`/search` · `/queue` · `/now`) so guests can control everything from the couch without interrupting the TV.  
+> If you prefer operating everything directly from your computer, click **🎵 Sing** in the top navigation bar (or open `http://localhost:8080/now`) to access the full remote view.
+
 ---
 
 ## ⚙️ Configuration (`config.json`)
