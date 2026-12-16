@@ -15,6 +15,7 @@ defineProps<{
 const emit = defineEmits<{
   (e: "queue", song: Song): void;
   (e: "top", song: Song): void;
+  (e: "delete-cache", song: Song): void;
 }>();
 
 function onQueue(song: Song) {
@@ -22,6 +23,9 @@ function onQueue(song: Song) {
 }
 function onTop(song: Song) {
   emit("top", song);
+}
+function onDeleteCache(song: Song) {
+  emit("delete-cache", song);
 }
 
 function initialFor(s: string): string {
@@ -88,6 +92,16 @@ function initialFor(s: string): string {
 
       <!-- Single round CTA, secondary "top" tucked into an icon button -->
       <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          v-if="song.cached && song.cloud_path?.startsWith('online://')"
+          aria-label="删除缓存"
+          title="删除这个缓存版本"
+          class="w-8 h-8 rounded-full grid place-items-center text-xs text-white/45 hover:text-rose-300 transition-colors"
+          style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06)"
+          @click="onDeleteCache(song)"
+        >
+          🗑
+        </button>
         <button
           v-if="!queued"
           aria-label="置顶"

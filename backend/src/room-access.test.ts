@@ -89,4 +89,26 @@ describe("public room access", () => {
     expect((await app.inject("/api/songs")).statusCode).toBe(200);
     expect((await app.inject("/api/session")).json()).toEqual({ enabled: false, role: "admin" });
   });
+  it("allows port 80 .local LAN origins and cookies without explicit :80", async () => {
+    const app = Fastify();
+    apps.push(app);
+    registerRoomAccess(app, room, 80);
+    app.post("/api/control/skip", async () => ({ ok: true }));
+    await app.ready();
+    const joinRes = await app.inject({
+      method: "POST",
+      url: "/api/session/join",
+      payload: { code: room.guest_code },
+      headers: { host: "ktv.local", origin: "http://ktv.local" },
+    });
+    expect(joinRes.statusCode).toBe(200);
+    const cookie = String(joinRes.headers["set-cookie"]).split(";")[0];
+    expect(String(joinRes.headers["set-cookie"])).not.toContain("Secure");
+    const cmdRes = await app.inject({
+      method: "POST",
+      url: "/api/control/skip",
+      headers: { cookie, host: "ktv.local", origin: "http://ktv.local" },
+    });
+    expect(cmdRes.statusCode).toBe(200);
+  });
 });

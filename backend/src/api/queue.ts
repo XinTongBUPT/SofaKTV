@@ -37,6 +37,16 @@ export async function registerQueueRoutes(
     },
   );
 
+  fastify.post("/api/queue/clear", async () => {
+    orchestrator.clearQueue();
+    return { ok: true };
+  });
+
+  fastify.post("/api/queue/shuffle", async () => {
+    const items = orchestrator.shuffleQueue();
+    return { ok: true, items };
+  });
+
   fastify.post<{ Params: { id: string } }>(
     "/api/queue/:id/top",
     async (req) => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api, type QueueItem, type DownloadTask } from "../lib/api";
 import { onWs } from "../lib/ws";
 
@@ -15,6 +15,7 @@ withDefaults(
 
 const items = ref<QueueItem[]>([]);
 const error = ref("");
+const shuffleNotice = ref("");
 
 async function refresh() {
   try {
@@ -47,6 +48,22 @@ async function remove(it: QueueItem) {
 async function toTop(it: QueueItem) {
   await api.moveToFront(it.queue_id);
   await refresh();
+}
+const canShuffle = computed(
+  () => items.value.filter((it) => !it.is_current).length >= 2,
+);
+async function shuffleAll() {
+  if (!canShuffle.value) return;
+  try {
+    const res = await api.shuffleQueue();
+    items.value = res.items;
+    shuffleNotice.value = "已按缓存优先 + 点歌人轮转打乱";
+    setTimeout(() => {
+      shuffleNotice.value = "";
+    }, 1800);
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  }
 }
 
 function pct(t: DownloadTask | null): number {
@@ -83,6 +100,27 @@ function dlClass(t: DownloadTask | null): string {
 
     <div v-if="error" class="text-rose-400 text-sm">{{ error }}</div>
 
+    <div v-if="variant === 'full' && items.length > 0" class="flex items-center justify-between gap-2 mb-2">
+      <span class="text-[11px] text-cyan-300/90 truncate">{{ shuffleNotice }}</span>
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          class="text-xs px-2.5 py-1 rounded-full transition-colors"
+          :class="canShuffle ? 'text-cyan-200 hover:text-white active:scale-95' : 'text-white/35 cursor-not-allowed'"
+          :style="
+            canShuffle
+              ? 'background: rgba(34,211,238,0.14); border: 1px solid rgba(34,211,238,0.32)'
+              : 'background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06)'
+          "
+          :disabled="!canShuffle"
+          :title="canShuffle ? '缓存优先 + 点歌人公平轮转打乱后续队列' : '至少需要 2 首待唱歌曲才能打乱'"
+          @click="shuffleAll"
+        >
+          🔀 随机打乱
+        </button>
+      </div>
+    </div>
+
     <ul class="space-y-2">
       <li
         v-for="it in (limit ? items.slice(0, limit) : items)"
@@ -108,9 +146,38 @@ function dlClass(t: DownloadTask | null): string {
           </div>
           <div class="flex-1 min-w-0">
             <div class="truncate text-sm font-medium">{{ it.song.title }}</div>
-            <div class="text-[11px] text-muted truncate">
-              {{ it.song.artist
-              }}<span v-if="it.song.lang"> · {{ it.song.lang }}</span>
+            <div class="text-[11px] text-muted truncate flex items-center gap-1.5">
+              <span
+                v-if="it.song.cached === 1"
+                class="px-1.5 py-px rounded text-[10px] font-medium text-emerald-300 shrink-0"
+                style="background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.35)"
+              >
+                ⚡ 秒播
+              </span>
+              <span
+                v-else-if="it.song.cloud_path?.startsWith('online://')"
+                class="px-1.5 py-px rounded text-[10px] text-amber-300/90 shrink-0"
+                style="background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.3)"
+              >
+                预缓存中
+              </span>
+              <span
+                v-if="it.song.audio_layout === 'dual-L' || it.song.audio_layout === 'dual-R'"
+                class="px-1.5 py-px rounded text-[10px] font-medium text-cyan-200 shrink-0"
+                style="background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3)"
+              >
+                🎹 纯伴奏轨
+              </span>
+              <span class="truncate">
+                {{ it.song.artist }}<span v-if="it.song.lang"> · {{ it.song.lang }}</span>
+              </span>
+              <span
+                v-if="it.added_by && !it.added_by.startsWith('c-')"
+                class="px-1.5 py-px rounded text-[10px] text-cyan-200/90 shrink-0"
+                style="background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.28)"
+              >
+                {{ it.added_by }}
+              </span>
             </div>
           </div>
           <div

@@ -1,10 +1,13 @@
 {
+  "room_name": "SofaKTV",
   "http_port": 8080,
+  "playback_mode": "web",
+  "idle_filler": false,
   "openlist": {
     "port": 5244,
     "data_dir": "./openlist-data",
     "binary_path": "./bin/openlist",
-    "auto_spawn": true,
+    "auto_spawn": false,
     "api_token": "",
     "username": "",
     "password": ""
@@ -21,5 +24,19 @@
     "prefetch_ahead": 2,
     "poll_interval_ms": 500
   },
-  "vocal_channel_default": "L"
+  "auto_scan_on_startup": false,
+  "vocal_channel_default": "L",
+  "online": {
+    "enabled": true,
+    "youtube_enabled": true,
+    "bilibili_enabled": true,
+    "douyin_enabled": false,
+    "proxy": "",
+    "yt_dlp_path": "",
+    "cookies_from_browser": "",
+    "auto_cache": true,
+    "cache_max_gb": 40,
+    "search_timeout_ms": 45000,
+    "resolve_timeout_ms": 60000
+  }
 }

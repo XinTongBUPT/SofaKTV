@@ -16,6 +16,9 @@ const ConfigSchema = z.object({
     "Public access requires a guest code (8+ characters) and a different admin code (24+ characters)").default({}),
   http_port: z.number().int().positive().default(8080),
   http_host: z.enum(["127.0.0.1", "0.0.0.0", "::1", "::"]).optional(),
+  room_name: z.string().trim().min(1).max(40).default("SofaKTV"),
+  playback_mode: z.enum(["web", "mpv"]).default("web"),
+  idle_filler: z.boolean().default(false),
   openlist: z.object({
     base_url: z.string().url().refine((v) => /^https?:\/\//.test(v) && !new URL(v).username && !new URL(v).password && !new URL(v).search && !new URL(v).hash, "Use an HTTP(S) URL without credentials, query or fragment").optional(),
     root: z.string().startsWith("/").optional(),
@@ -103,16 +106,21 @@ const ConfigSchema = z.object({
     .object({
       enabled: z.boolean().default(true),
       youtube_enabled: z.boolean().default(true),
+      bilibili_enabled: z.boolean().default(true),
       douyin_enabled: z.boolean().default(true),
       proxy: z.string().default(""),
       yt_dlp_path: z.string().default(""),
-      search_timeout_ms: z.number().int().min(2000).max(60000).default(15000),
+      cookies_from_browser: z.string().default(""),
+      js_runtime: z.string().default(""),
+      auto_cache: z.boolean().default(true),
+      cache_max_gb: z.number().min(1).max(500).default(40),
+      search_timeout_ms: z.number().int().min(2000).max(120000).default(45000),
       resolve_timeout_ms: z
         .number()
         .int()
         .min(2000)
-        .max(60000)
-        .default(10000),
+        .max(120000)
+        .default(60000),
     })
     .default({}),
 });

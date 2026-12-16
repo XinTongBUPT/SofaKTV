@@ -4,14 +4,15 @@ import { api } from "../lib/api";
 
 withDefaults(
   defineProps<{
-    /** "card" inline; "hero" centered larger */
-    size?: "card" | "hero";
+    /** "card" inline; "hero" centered larger; "compact" sleek sidebar QR */
+    size?: "card" | "hero" | "compact";
   }>(),
   { size: "card" },
 );
 
 const qr = ref<{
   url: string;
+  local_domain_url?: string | null;
   qr_data_url: string;
   lan_ips: string[];
   remote?: boolean;
@@ -36,9 +37,37 @@ onMounted(() => refresh());
 </script>
 
 <template>
+  <!-- COMPACT: sleek sidebar QR (doesn't crowd the queue or video) -->
+  <div
+    v-if="size === 'compact'"
+    class="card p-3 flex items-center gap-3"
+  >
+    <div class="bg-white p-1.5 rounded-xl shadow-deep shrink-0">
+      <img
+        v-if="qr"
+        :src="qr.qr_data_url"
+        class="block w-[128px] h-[128px]"
+      />
+    </div>
+    <div class="min-w-0 flex-1 space-y-1">
+      <div class="text-sm font-semibold">📱 手机扫码点歌</div>
+      <div class="text-[11px] text-white/55">微信 / 浏览器扫一扫加入队列</div>
+      <div v-if="qr" class="text-[11px] text-cyan-300/85 font-mono truncate">
+        {{ qr.url }}
+      </div>
+      <div
+        v-if="qr?.local_domain_url"
+        class="text-[10px] text-white/55 font-mono truncate"
+        title="同 WiFi 电脑可直接用该固定域名打开"
+      >
+        {{ qr.local_domain_url }}
+      </div>
+    </div>
+  </div>
+
   <!-- HERO: dual QR with "step 1 / step 2" framing -->
   <div
-    v-if="size === 'hero'"
+    v-else-if="size === 'hero'"
     class="card p-5 space-y-4"
   >
     <div class="text-center space-y-0.5">
@@ -104,6 +133,9 @@ onMounted(() => refresh());
         />
       </div>
       <div v-if="qr" class="text-xs text-white/55 font-mono">{{ qr.url }}</div>
+      <div v-if="qr?.local_domain_url" class="text-[11px] text-cyan-300/80 font-mono">
+        同 WiFi 电脑可用：{{ qr.local_domain_url }}
+      </div>
     </div>
   </div>
 

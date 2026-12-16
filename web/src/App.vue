@@ -2,15 +2,116 @@
 import { onMounted, onUnmounted, computed, ref } from "vue";
 import { useRoute, RouterView, RouterLink } from "vue-router";
 import { startWs, wsStatus, onWs } from "./lib/ws";
+import { api } from "./lib/api";
 import MiniPlayer from "./components/MiniPlayer.vue";
-import { roomRole, roomEnabled, leaveRoom } from "./lib/session";
+import QrPanel from "./components/QrPanel.vue";
+import { roomRole, roomEnabled, leaveRoom, guestNickname, setGuestNickname } from "./lib/session";
 
-onMounted(() => startWs());
-const playbackError = ref("");
-const removeErrorListener = onWs((msg) => {
-  if (msg.type === "player.error") playbackError.value = msg.payload.message;
+const roomName = ref("SofaKTV");
+onMounted(() => {
+  startWs();
+  fetch("/api/meta")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d: { room_name?: string } | null) => {
+      if (d?.room_name) {
+        roomName.value = d.room_name;
+        document.title = d.room_name;
+      }
+    })
+    .catch(() => {});
 });
-onUnmounted(removeErrorListener);
+const playbackError = ref("");
+const qrModalOpen = ref(false);
+const nickModalOpen = ref(false);
+const nickInput = ref(guestNickname.value);
+const feedbackModalOpen = ref(false);
+const feedbackCategory = ref("vocal");
+const feedbackText = ref("");
+const feedbackSending = ref(false);
+const feedbackSentOk = ref(false);
+const feedbackErr = ref("");
+const feedbackSong = ref<{ id: number | null; title: string | null }>({ id: null, title: null });
+
+const FEEDBACK_CATEGORIES = [
+  { id: "vocal", label: "消音效果" },
+  { id: "lyrics", label: "歌词问题" },
+  { id: "audio", label: "音质/卡顿" },
+  { id: "search", label: "点歌/搜歌" },
+  { id: "feature", label: "功能建议" },
+  { id: "other", label: "其他" },
+] as const;
+
+async function openFeedbackModal() {
+  feedbackModalOpen.value = true;
+  feedbackSentOk.value = false;
+  feedbackErr.value = "";
+  const p = await api.player().catch(() => null);
+  feedbackSong.value = {
+    id: p?.current_song?.id ?? null,
+    title: p?.current_song?.title ?? null,
+  };
+}
+
+async function submitFeedbackForm() {
+  const msg = feedbackText.value.trim();
+  if (!msg || feedbackSending.value) return;
+  feedbackSending.value = true;
+  feedbackErr.value = "";
+  try {
+    await api.submitFeedback({
+      category: feedbackCategory.value,
+      message: msg,
+      page: route.path,
+      song_id: feedbackSong.value.id,
+      song_title: feedbackSong.value.title,
+    });
+    feedbackText.value = "";
+    feedbackSentOk.value = true;
+    setTimeout(() => {
+      feedbackModalOpen.value = false;
+      feedbackSentOk.value = false;
+    }, 1100);
+  } catch (err) {
+    feedbackErr.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    feedbackSending.value = false;
+  }
+}
+
+function openNickModal() {
+  nickInput.value = guestNickname.value;
+  nickModalOpen.value = true;
+}
+
+function saveNickModal() {
+  setGuestNickname(nickInput.value);
+  nickModalOpen.value = false;
+}
+let errTimer: ReturnType<typeof setTimeout> | null = null;
+const removeErrorListener = onWs((msg) => {
+  if (msg.type === "player.error") {
+    playbackError.value = msg.payload.message;
+    if (errTimer) clearTimeout(errTimer);
+    errTimer = setTimeout(() => {
+      playbackError.value = "";
+    }, 12000);
+  } else if (
+    (msg.type === "player.state" &&
+      (msg.payload as { playing?: boolean; current_song?: unknown })?.playing) ||
+    (msg.type === "web.command" &&
+      (msg.payload as { action?: string })?.action === "load")
+  ) {
+    playbackError.value = "";
+    if (errTimer) {
+      clearTimeout(errTimer);
+      errTimer = null;
+    }
+  }
+});
+onUnmounted(() => {
+  removeErrorListener();
+  if (errTimer) clearTimeout(errTimer);
+});
 
 const route = useRoute();
 const tab = computed(() => route.path.split("/")[1] ?? "search");
@@ -77,7 +178,7 @@ const wsDotClass = computed(() => ({
               isTv ? 'text-xl' : '',
             ]"
           >
-            KTV
+            {{ roomName }}
           </div>
           <div
             class="text-muted mt-0.5 flex items-center gap-1.5"
@@ -103,45 +204,195 @@ const wsDotClass = computed(() => ({
            oriented routes (曲库/歌手/管理) don't fit the phone layout, so
            the top nav is desktop-only. -->
       <nav
-        v-if="!isPhoneTabRoute"
-        class="flex items-center gap-2.5 text-xs text-muted"
-        :class="isTv ? '' : 'gap-1.5'"
+        class="hidden md:flex items-center gap-2 text-xs text-muted"
       >
-        <!-- "/" so the redirect rule decides per device width: phones go to
-             /search, big screens (host browser → AirPlay) go to /tv. -->
         <RouterLink
-          to="/"
-          class="hover:text-white transition-colors px-1.5 py-1 rounded"
-          :class="route.path === '/tv' || route.path === '/search' ? 'text-white bg-panel' : ''"
+          to="/tv"
+          class="hover:text-white transition-colors px-2 py-1 rounded"
+          active-class="text-white bg-panel"
         >
-          📺 主页
+          📺 大屏
+        </RouterLink>
+        <RouterLink
+          to="/search"
+          class="hover:text-white transition-colors px-2 py-1 rounded"
+          active-class="text-white bg-panel"
+        >
+          🎵 点歌
         </RouterLink>
         <RouterLink
           v-if="roomRole === 'admin'"
           to="/library"
-          class="hover:text-white transition-colors px-1.5 py-1 rounded"
+          class="hover:text-white transition-colors px-2 py-1 rounded"
           active-class="text-white bg-panel"
         >
           📚 曲库
         </RouterLink>
         <RouterLink
-          to="/artists"
-          class="hover:text-white transition-colors px-1.5 py-1 rounded"
-          active-class="text-white bg-panel"
-        >
-          👤 歌手
-        </RouterLink>
-        <RouterLink
           v-if="roomRole === 'admin'"
           to="/admin"
-          class="hover:text-white transition-colors px-1.5 py-1 rounded"
+          class="hover:text-white transition-colors px-2 py-1 rounded"
           active-class="text-white bg-panel"
         >
           ⚙ 管理
         </RouterLink>
       </nav>
-      <button v-if="roomEnabled" class="text-xs text-muted px-2 py-2" @click="leaveRoom">退出房间</button>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="text-xs px-2.5 py-1.5 rounded-full font-medium transition-all"
+          :class="guestNickname ? 'text-cyan-200' : 'text-white/75 hover:text-white'"
+          :style="
+            guestNickname
+              ? 'background: rgba(34,211,238,0.16); border: 1px solid rgba(34,211,238,0.35)'
+              : 'background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1)'
+          "
+          title="设置我的点歌署名"
+          @click="openNickModal"
+        >
+          🎤 {{ guestNickname || "设昵称" }}
+        </button>
+        <button
+          type="button"
+          class="text-xs px-2.5 py-1.5 rounded-full font-medium text-white/85 hover:text-white transition-all"
+          style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1)"
+          title="提交问题或改进建议"
+          @click="openFeedbackModal"
+        >
+          💬 反馈
+        </button>
+        <button
+          type="button"
+          class="text-xs px-2.5 py-1.5 rounded-full font-medium text-white/90 hover:text-white transition-all"
+          style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12)"
+          @click="qrModalOpen = true"
+        >
+          📱 扫码点歌
+        </button>
+        <button v-if="roomEnabled" class="text-xs text-muted px-2 py-2" @click="leaveRoom">退出房间</button>
+      </div>
     </header>
+
+    <!-- Guest nickname modal -->
+    <div
+      v-if="nickModalOpen"
+      class="fixed inset-0 z-50 bg-black/75 backdrop-blur-md grid place-items-center p-4"
+      @click.self="nickModalOpen = false"
+    >
+      <div class="card w-full max-w-xs p-5 space-y-3">
+        <div class="font-semibold text-base">设置你的点歌署名</div>
+        <p class="text-xs text-white/60">点歌、发弹幕或撒花互动时都会显示你的名字</p>
+        <input
+          v-model="nickInput"
+          type="text"
+          maxlength="16"
+          placeholder="例如：小明 /麦霸"
+          class="input w-full"
+          @keyup.enter="saveNickModal"
+        />
+        <div class="flex gap-2">
+          <button
+            type="button"
+            class="flex-1 py-2 rounded-full text-xs bg-white/5 border border-white/10 text-white/75"
+            @click="nickModalOpen = false"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            class="btn-primary flex-1 py-2 text-xs font-semibold"
+            @click="saveNickModal"
+          >
+            保存
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Feedback modal -->
+    <div
+      v-if="feedbackModalOpen"
+      class="fixed inset-0 z-50 bg-black/75 backdrop-blur-md grid place-items-center p-4"
+      @click.self="feedbackModalOpen = false"
+    >
+      <div class="card w-full max-w-sm p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="font-semibold text-base">💬 提交使用反馈</div>
+          <button type="button" class="text-xs text-white/55 hover:text-white" @click="feedbackModalOpen = false">
+            关闭
+          </button>
+        </div>
+        <div
+          v-if="feedbackSong.title"
+          class="text-[11px] px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 text-cyan-200/90 truncate"
+        >
+          关联当前歌曲：{{ feedbackSong.title }}
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            v-for="cat in FEEDBACK_CATEGORIES"
+            :key="cat.id"
+            type="button"
+            class="px-2.5 py-1 rounded-full text-xs transition-all"
+            :class="
+              feedbackCategory === cat.id
+                ? 'bg-cyan-500/25 text-cyan-100 border border-cyan-400/45 font-medium'
+                : 'bg-white/5 text-white/70 border border-white/10 hover:text-white'
+            "
+            @click="feedbackCategory = cat.id"
+          >
+            {{ cat.label }}
+          </button>
+        </div>
+        <textarea
+          v-model="feedbackText"
+          rows="4"
+          maxlength="2000"
+          placeholder="说说哪首歌有问题、卡顿/破音还是缺少什么功能，我们会直接记录在服务器上..."
+          class="w-full rounded-xl p-2.5 text-xs bg-black/35 border border-white/15 text-white placeholder-white/40 focus:outline-none focus:border-cyan-400/50 resize-y"
+        ></textarea>
+        <div v-if="feedbackErr" class="text-xs text-rose-400">{{ feedbackErr }}</div>
+        <div v-if="feedbackSentOk" class="text-xs text-emerald-300 font-medium">
+          ✓ 已记录到服务器，感谢你的反馈！
+        </div>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            class="flex-1 py-2 rounded-full text-xs bg-white/5 border border-white/10 text-white/75"
+            @click="feedbackModalOpen = false"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            class="btn-primary flex-1 py-2 text-xs font-semibold"
+            :disabled="feedbackSending || !feedbackText.trim()"
+            @click="submitFeedbackForm"
+          >
+            {{ feedbackSending ? "发送中..." : "提交反馈" }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Global QR code modal so anyone can bring up the phone QR from any page -->
+    <div
+      v-if="qrModalOpen"
+      class="fixed inset-0 z-50 bg-black/75 backdrop-blur-md grid place-items-center p-4"
+      @click.self="qrModalOpen = false"
+    >
+      <div class="w-full max-w-sm space-y-3">
+        <QrPanel size="hero" />
+        <button
+          type="button"
+          class="w-full py-2.5 rounded-full text-sm font-medium text-white/85"
+          style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12)"
+          @click="qrModalOpen = false"
+        >
+          关闭
+        </button>
+      </div>
+    </div>
 
     <div v-if="playbackError" role="alert" class="bg-rose-950 text-rose-100 px-4 py-3 text-sm flex justify-between gap-3">
       <span>{{ playbackError }}</span>

@@ -6,10 +6,36 @@ import {
   hotlist,
   probeYtDlp,
   makeCloudPath,
+  resolveDirectUrl,
+  watchUrlFor,
   type OnlineSource,
+  type OnlineHotCategory,
   type OnlineConfig,
+  type OnlineResult,
 } from "../online-source.ts";
+import type { OnlineCacheManager } from "../online-cache.ts";
 import { toPinyinInitials } from "../pinyin.ts";
+
+function annotateCached(
+  db: Db,
+  results: OnlineResult[],
+): Array<OnlineResult & { cached: boolean; has_ai_inst: boolean }> {
+  if (results.length === 0) return [];
+  const rows = db
+    .prepare(
+      "SELECT cloud_path, ai_inst_path FROM songs WHERE cloud_path LIKE 'online://%' AND cached = 1",
+    )
+    .all() as Array<{ cloud_path: string; ai_inst_path: string | null }>;
+  const cachedMap = new Map(rows.map((r) => [r.cloud_path, Boolean(r.ai_inst_path)]));
+  return results.map((r) => {
+    const cp = makeCloudPath(r.source, r.video_id);
+    return {
+      ...r,
+      cached: cachedMap.has(cp),
+      has_ai_inst: cachedMap.get(cp) ?? false,
+    };
+  });
+}
 
 /**
  * Online search + enqueue. The search endpoints don't touch the DB;
@@ -23,11 +49,13 @@ export async function registerOnlineRoutes(
   db: Db,
   orchestrator: Orchestrator,
   cfg: OnlineConfig,
+  onlineCache?: OnlineCacheManager,
 ): Promise<void> {
   fastify.get("/api/online/status", async () => {
     return {
       enabled: cfg.enabled,
       youtube_enabled: cfg.youtube_enabled,
+      bilibili_enabled: cfg.bilibili_enabled !== false,
       douyin_enabled: cfg.douyin_enabled,
       yt_dlp_installed: probeYtDlp(cfg) !== null,
       yt_dlp_path: probeYtDlp(cfg),
@@ -35,30 +63,39 @@ export async function registerOnlineRoutes(
   });
 
   fastify.post<{
-    Body: { source: OnlineSource; query: string; limit?: number };
+    Body: { source: OnlineSource; query: string; limit?: number; ktv_mode?: boolean };
   }>("/api/online/search", async (req, rep) => {
     if (!cfg.enabled) return rep.code(400).send({ error: "online disabled" });
-    const { source, query, limit } = req.body ?? {};
+    const { source, query, limit, ktv_mode } = req.body ?? {};
     if (!source || !query || !query.trim()) {
       return rep.code(400).send({ error: "source and query required" });
     }
     try {
-      const results = await search(cfg, source, query.trim(), limit ?? 20);
-      return { results };
+      const results = await search(cfg, source, query.trim(), limit ?? 20, {
+        ktvMode: ktv_mode ?? false,
+      });
+      return { results: annotateCached(db, results) };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       return rep.code(500).send({ error: msg });
     }
   });
 
-  fastify.post<{ Body: { source: OnlineSource; limit?: number } }>(
+  fastify.post<{
+    Body: { source: OnlineSource; limit?: number; category?: OnlineHotCategory };
+  }>(
     "/api/online/hot",
     async (req, rep) => {
       if (!cfg.enabled) return rep.code(400).send({ error: "online disabled" });
-      const { source, limit } = req.body ?? { source: "yt" };
+      const { source, limit, category } = req.body ?? { source: "yt" };
       try {
-        const results = await hotlist(cfg, source, limit ?? 50);
-        return { results };
+        const results = await hotlist(
+          cfg,
+          source,
+          limit ?? 30,
+          category ?? "new",
+        );
+        return { results: annotateCached(db, results) };
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         return rep.code(500).send({ error: msg });
@@ -130,6 +167,12 @@ export async function registerOnlineRoutes(
     const item = orchestrator.enqueue(row.id, body.added_by ?? null, {
       top: !!body.top,
     });
+    // Pre-resolve the stream URL (deduplicated with orchestrator playback)
+    // and immediately pre-cache upcoming songs so switching is instant.
+    void resolveDirectUrl(cfg, watchUrlFor(body.source, body.video_id)).catch(
+      () => {},
+    );
+    onlineCache?.enqueue(body.source, body.video_id, { priority: !!body.top });
     return { queued: item };
   });
 }

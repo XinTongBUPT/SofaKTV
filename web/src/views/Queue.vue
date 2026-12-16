@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { api } from "../lib/api";
+import { api, type HistoryItem } from "../lib/api";
 import { onWs, type ManagerTask } from "../lib/ws";
 import QueueList from "../components/QueueList.vue";
 
-type Tab = "queue" | "downloads";
+type Tab = "queue" | "history" | "downloads";
 const tab = ref<Tab>("queue");
+const historyItems = ref<HistoryItem[]>([]);
+const historyLoading = ref(false);
 
 // --- Play queue (only used to show count next to the tab label) ----------
 const queueLength = ref(0);
@@ -35,6 +37,35 @@ async function refreshQueueCount() {
   }
 }
 
+async function loadHistory() {
+  historyLoading.value = true;
+  try {
+    const res = await api.history();
+    historyItems.value = res.items ?? [];
+  } catch {
+    /* ignore */
+  } finally {
+    historyLoading.value = false;
+  }
+}
+
+async function requeueHistory(it: HistoryItem, top = false) {
+  try {
+    await api.enqueue(it.song.id, { top });
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  }
+}
+
+async function deleteHistoryCache(it: HistoryItem) {
+  try {
+    await api.deleteSongCache(it.song.id);
+    it.song.cached = 0;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  }
+}
+
 const counts = computed(() => {
   const c = { queued: 0, downloading: 0, done: 0, failed: 0, skipped: 0 };
   for (const t of tasks.value.values()) c[t.state]++;
@@ -59,9 +90,12 @@ let unsub: (() => void) | null = null;
 onMounted(() => {
   refreshQueueCount();
   loadDownloadState();
+  loadHistory();
   unsub = onWs((msg) => {
     if (msg.type === "queue.updated") {
       refreshQueueCount();
+    } else if (msg.type === "player.score") {
+      loadHistory();
     } else if (msg.type === "downloads.snapshot") {
       const m = new Map<number, ManagerTask>();
       for (const t of msg.payload.tasks) m.set(t.id, t);
@@ -126,6 +160,24 @@ function statusIcon(state: ManagerTask["state"]): string {
       </button>
       <button
         class="relative pb-2 font-semibold transition-colors"
+        :class="tab === 'history' ? 'text-white' : 'text-white/45'"
+        @click="tab = 'history'; loadHistory()"
+      >
+        已唱回顾
+        <span
+          v-if="historyItems.length > 0"
+          class="ml-1 text-xs font-normal tabular-nums opacity-70"
+        >
+          {{ historyItems.length }}
+        </span>
+        <span
+          v-if="tab === 'history'"
+          class="absolute left-0 right-0 bottom-0 h-0.5 rounded-full"
+          style="background: linear-gradient(90deg, #ff2e6b, #d946ef)"
+        ></span>
+      </button>
+      <button
+        class="relative pb-2 font-semibold transition-colors"
         :class="tab === 'downloads' ? 'text-white' : 'text-white/45'"
         @click="tab = 'downloads'"
       >
@@ -150,6 +202,61 @@ function statusIcon(state: ManagerTask["state"]): string {
     <!-- ===== Play queue tab — reuses the shared QueueList component ===== -->
     <div v-if="tab === 'queue'">
       <QueueList variant="full" />
+    </div>
+
+    <!-- ===== Session history tab ===== -->
+    <div v-else-if="tab === 'history'" class="space-y-2">
+      <div v-if="historyLoading && !historyItems.length" class="text-sm text-muted">
+        加载中...
+      </div>
+      <div v-else-if="!historyItems.length" class="text-center text-muted text-sm py-10">
+        还没有唱完的歌，唱完一首会出现在这里
+      </div>
+      <ul v-else class="space-y-2">
+        <li
+          v-for="h in historyItems"
+          :key="`${h.song.id}-${h.played_at}`"
+          class="bg-panel rounded-xl px-3 py-2.5 flex items-center gap-3 border border-white/5"
+        >
+          <div class="flex-1 min-w-0">
+            <div class="truncate text-sm font-medium">{{ h.song.title }}</div>
+            <div class="text-[11px] text-muted truncate flex items-center gap-1.5 mt-0.5">
+              <span
+                v-if="h.rank && h.score"
+                class="px-1.5 py-px rounded text-[10px] font-semibold text-amber-300"
+                style="background: rgba(251,191,36,0.14); border: 1px solid rgba(251,191,36,0.35)"
+              >
+                {{ h.rank }} · {{ h.score }}分
+              </span>
+              <span v-if="h.added_by && !h.added_by.startsWith('c-')">{{ h.added_by }}</span>
+              <span class="truncate">{{ h.song.artist }}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              v-if="h.song.cached && h.song.cloud_path?.startsWith('online://')"
+              class="text-[11px] text-white/45 hover:text-rose-300 px-2 py-1 rounded"
+              title="删除这个缓存版本"
+              @click="deleteHistoryCache(h)"
+            >
+              删缓存
+            </button>
+            <button
+              class="text-[11px] text-white/75 hover:text-white px-2.5 py-1 rounded-full bg-white/5 border border-white/10"
+              @click="requeueHistory(h, true)"
+            >
+              ↑ 置顶
+            </button>
+            <button
+              class="text-[11px] text-white px-3 py-1 rounded-full font-medium"
+              style="background: linear-gradient(135deg, #ff2e6b, #d946ef)"
+              @click="requeueHistory(h, false)"
+            >
+              再点
+            </button>
+          </div>
+        </li>
+      </ul>
     </div>
 
     <!-- ===== Downloads tab ===== -->

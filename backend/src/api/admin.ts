@@ -21,8 +21,8 @@ import {
   type OrganizeProgress,
 } from "../local-organizer.ts";
 import { pickFolder } from "../folder-picker.ts";
+import { formatHttpUrl, getLanIps, getLocalMdnsHost } from "../lan-info.ts";
 import QRCode from "qrcode";
-import { networkInterfaces } from "node:os";
 import { EventEmitter } from "node:events";
 
 export type AdminEvents = EventEmitter & {
@@ -95,13 +95,21 @@ export async function registerAdminRoutes(
 
   fastify.get("/api/admin/qrcode", async () => {
     const lanIps = getLanIps();
-    const host = lanIps[0] ?? "localhost";
-    const url = publicUrl || `http://${host}:${http_port}`;
+    const mdnsHost = getLocalMdnsHost();
+    const host = lanIps[0] ?? mdnsHost ?? "localhost";
+    const url = publicUrl || formatHttpUrl(host, http_port);
+    const localDomainUrl = !publicUrl && mdnsHost ? formatHttpUrl(mdnsHost, http_port) : null;
     const dataUrl = await QRCode.toDataURL(url, {
       errorCorrectionLevel: "M",
       width: 256,
     });
-    return { url, qr_data_url: dataUrl, lan_ips: publicUrl ? [] : lanIps, remote: !!publicUrl };
+    return {
+      url,
+      local_domain_url: localDomainUrl,
+      qr_data_url: dataUrl,
+      lan_ips: publicUrl ? [] : lanIps,
+      remote: !!publicUrl,
+    };
   });
 
   /**
@@ -688,18 +696,4 @@ export async function registerAdminRoutes(
       }
     },
   );
-}
-
-function getLanIps(): string[] {
-  const nets = networkInterfaces();
-  const ips: string[] = [];
-  for (const ifaces of Object.values(nets)) {
-    if (!ifaces) continue;
-    for (const net of ifaces) {
-      if (net.family === "IPv4" && !net.internal) {
-        ips.push(net.address);
-      }
-    }
-  }
-  return ips;
 }

@@ -30,6 +30,71 @@ export type WsMessage =
   | { type: "queue.updated" }
   | { type: "download.progress"; payload: unknown }
   | { type: "player.state"; payload: unknown }
+  | {
+      type: "player.reaction";
+      payload: {
+        kind: string;
+        emoji: string;
+        label: string;
+        sender?: string | null;
+        ts: number;
+      };
+    }
+  | {
+      type: "player.danmaku";
+      payload: {
+        text: string;
+        sender?: string | null;
+        color: string;
+        ts: number;
+      };
+    }
+  | {
+      type: "player.score";
+      payload: {
+        song_id: number;
+        title: string;
+        singer: string | null;
+        score: number;
+        rank: "SSS" | "SS" | "S";
+        comment: string;
+        ts: number;
+      };
+    }
+  | { type: "ai.progress"; payload: { song_id: number; progress: number } }
+  | { type: "ai.ready"; payload: { song_id: number; ai_inst_path: string } }
+  | {
+      type: "ai.status";
+      payload: {
+        available: boolean;
+        active_song_id: number | null;
+        active_progress: number;
+        queued_song_ids: number[];
+        ready_count: number;
+      };
+    }
+  | {
+      type: "lyrics.state";
+      payload: {
+        song_id: number | null;
+        candidate_index: number;
+        matched_title: string | null;
+        matched_artist: string | null;
+        matched_source: string | null;
+        custom_active: boolean;
+        custom_line_count: number;
+        custom_text: string | null;
+        candidates: Array<{
+          title: string;
+          artist: string;
+          source: string;
+          duration: number | null;
+          synced_count: number;
+          has_plain: boolean;
+        }>;
+      };
+    }
+  | { type: "web.command"; payload: unknown }
   | { type: "portrait.progress"; payload: unknown }
   | { type: "scan.progress"; payload: unknown }
   | { type: "import.progress"; payload: unknown }

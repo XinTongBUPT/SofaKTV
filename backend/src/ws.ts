@@ -8,6 +8,14 @@ type WsMessage =
   | { type: "queue.updated" }
   | { type: "download.progress"; payload: unknown }
   | { type: "player.state"; payload: unknown }
+  | { type: "player.reaction"; payload: unknown }
+  | { type: "player.danmaku"; payload: unknown }
+  | { type: "player.score"; payload: unknown }
+  | { type: "ai.progress"; payload: unknown }
+  | { type: "ai.ready"; payload: unknown }
+  | { type: "ai.status"; payload: unknown }
+  | { type: "lyrics.state"; payload: unknown }
+  | { type: "web.command"; payload: unknown }
   | { type: "portrait.progress"; payload: unknown }
   | { type: "scan.progress"; payload: unknown }
   | { type: "import.progress"; payload: unknown }
@@ -33,6 +41,7 @@ export async function registerWs(
   orchestrator: Orchestrator,
   adminEvents?: EventEmitter,
   downloads?: DownloadManager,
+  playerEvents?: EventEmitter,
 ): Promise<void> {
   const clients = new Set<WsLike>();
   const admins = new Set<WsLike>();
@@ -40,7 +49,7 @@ export async function registerWs(
   const broadcast = (msg: WsMessage) => {
     const payload = JSON.stringify(msg);
     for (const sock of clients) {
-      if (!admins.has(sock) && !["queue.updated", "download.progress", "player.state", "player.error"].includes(msg.type)) continue;
+      if (!admins.has(sock) && !["queue.updated", "download.progress", "player.state", "player.error", "player.reaction", "player.danmaku", "player.score", "ai.progress", "ai.ready", "ai.status", "lyrics.state", "web.command"].includes(msg.type)) continue;
       try {
         if (sock.readyState === 1) sock.send(payload);
       } catch {
@@ -56,6 +65,30 @@ export async function registerWs(
   );
   orchestrator.on("player.state", (state) =>
     broadcast({ type: "player.state", payload: state }),
+  );
+  orchestrator.on("player.reaction", (reaction) =>
+    broadcast({ type: "player.reaction", payload: reaction }),
+  );
+  orchestrator.on("player.danmaku", (danmaku) =>
+    broadcast({ type: "player.danmaku", payload: danmaku }),
+  );
+  orchestrator.on("player.score", (score) =>
+    broadcast({ type: "player.score", payload: score }),
+  );
+  orchestrator.on("ai.progress", (p) =>
+    broadcast({ type: "ai.progress", payload: p }),
+  );
+  orchestrator.on("ai.ready", (r) =>
+    broadcast({ type: "ai.ready", payload: r }),
+  );
+  orchestrator.on("ai.status", (s) =>
+    broadcast({ type: "ai.status", payload: s }),
+  );
+  orchestrator.on("lyrics.state", (l) =>
+    broadcast({ type: "lyrics.state", payload: l }),
+  );
+  playerEvents?.on("web.command", (cmd) =>
+    broadcast({ type: "web.command", payload: cmd }),
   );
   adminEvents?.on("portrait.progress", (p) =>
     broadcast({ type: "portrait.progress", payload: p }),

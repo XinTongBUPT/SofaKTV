@@ -53,12 +53,16 @@ const isDesktop =
   typeof window !== "undefined" && window.innerWidth >= 1024;
 
 const hasQuery = computed(() => q.value.trim().length > 0);
+const hasLocalCollection = computed(
+  () => portraitByArtist.value.size > 0 || songs.value.some((s) => !s.cloud_path?.startsWith("online://")),
+);
 const showRail = computed(
-  // Hide the popular-artists rail once the user is actively searching
-  // (input non-empty) or has drilled into a single artist — the screen
-  // should be all results, no decoration. Also hide it in "artists"
-  // mode where the whole grid IS the artist picker.
-  () => mode.value === "popular" && !hasQuery.value && !selectedArtist.value,
+  // Hide the popular-artists rail when there are no real portraits or when searching/drilling.
+  () =>
+    mode.value === "popular" &&
+    !hasQuery.value &&
+    !selectedArtist.value &&
+    portraitByArtist.value.size > 0,
 );
 
 async function loadPortraits() {
@@ -143,6 +147,17 @@ onMounted(async () => {
   if (fromUrl) selectedArtist.value = fromUrl;
   if (route.query.mode === "artists") mode.value = "artists";
   else if (route.query.mode === "online") mode.value = "online";
+  else if (!fromUrl && !route.query.mode) {
+    // If no local songs are indexed yet, land directly on Online/YouTube
+    // search so guests can immediately pick fresh songs on their phones.
+    try {
+      const h = await api.health();
+      if (h.db_songs === 0) mode.value = "online";
+    } catch {
+      /* ignore */
+    }
+  }
+  if (mode.value === "online") return;
   // Skip the heat-search song fetch when we're going to render the
   // artist grid anyway — its results are unused in that view.
   const inArtistGrid =
@@ -180,7 +195,7 @@ async function run(query: string) {
   } else if (query.trim()) {
     heading.value = `搜索 "${query.trim()}"`;
   } else {
-    heading.value = "热门";
+    heading.value = hasLocalCollection.value ? "热门" : "⚡ 秒播常唱";
   }
   try {
     // In artist-filtered mode, pull EVERYTHING (capped at 5000) so the
@@ -192,6 +207,7 @@ async function run(query: string) {
       limitToUse,
       selectedArtist.value ?? undefined,
       sort.value,
+      mode.value === "popular" && !hasLocalCollection.value,
     );
     songs.value = res.songs;
   } catch (err) {
@@ -236,24 +252,38 @@ async function add(song: Song, top: boolean) {
     error.value = err instanceof Error ? err.message : String(err);
   }
 }
+
+async function deleteSongCache(song: Song) {
+  try {
+    await api.deleteSongCache(song.id);
+    songs.value = songs.value.filter((s) => s.id !== song.id);
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  }
+}
 </script>
 
 <template>
   <div class="space-y-4">
-    <!-- Mode toggle: 3-way sliding pill (popular / artists / online). -->
+    <!-- Mode toggle: 2 tabs (秒播常唱 / 在线) when pure online library, 3 tabs when local NAS library exists. -->
     <div
-      class="relative grid grid-cols-3 p-1 rounded-full backdrop-blur-md"
+      class="relative grid p-1 rounded-full backdrop-blur-md"
+      :class="hasLocalCollection ? 'grid-cols-3' : 'grid-cols-2'"
       style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06)"
     >
       <span
-        class="absolute top-1 bottom-1 left-1 w-[calc(33.333%-0.166rem)] rounded-full transition-transform duration-300 ease-out"
+        class="absolute top-1 bottom-1 left-1 rounded-full transition-transform duration-300 ease-out"
         :style="{
-          transform:
-            mode === 'artists'
+          width: hasLocalCollection ? 'calc(33.333% - 0.166rem)' : 'calc(50% - 0.25rem)',
+          transform: hasLocalCollection
+            ? mode === 'artists'
               ? 'translateX(100%)'
               : mode === 'online'
                 ? 'translateX(200%)'
-                : 'translateX(0)',
+                : 'translateX(0)'
+            : mode === 'online'
+              ? 'translateX(100%)'
+              : 'translateX(0)',
           background:
             mode === 'online'
               ? 'linear-gradient(135deg, #06b6d4, #8b5cf6)'
@@ -269,9 +299,10 @@ async function add(song: Song, top: boolean) {
         :class="mode === 'popular' ? 'text-white' : 'text-white/55'"
         @click="setMode('popular')"
       >
-        🔥 热门
+        {{ hasLocalCollection ? "🔥 热门" : "⚡ 秒播常唱" }}
       </button>
       <button
+        v-if="hasLocalCollection"
         class="relative z-10 py-2 text-sm font-medium transition-colors"
         :class="mode === 'artists' ? 'text-white' : 'text-white/55'"
         @click="setMode('artists')"
@@ -283,7 +314,7 @@ async function add(song: Song, top: boolean) {
         :class="mode === 'online' ? 'text-white' : 'text-white/55'"
         @click="setMode('online')"
       >
-        🌐 线上
+        🌐 在线搜歌
       </button>
     </div>
 
@@ -400,6 +431,7 @@ async function add(song: Song, top: boolean) {
         variant="row"
         @queue="(s) => add(s, false)"
         @top="(s) => add(s, true)"
+        @delete-cache="deleteSongCache"
       />
     </ul>
 

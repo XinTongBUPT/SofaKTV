@@ -151,7 +151,7 @@ export async function fetchPortraits(
   const artists = db
     .prepare(
       `SELECT artist, COUNT(*) AS c FROM songs
-       WHERE artist != '' AND artist != 'unknown'
+       WHERE artist != '' AND artist NOT IN ('unknown', 'online', 'yt-cache')
        GROUP BY artist
        HAVING c >= ?
        ORDER BY c DESC`,

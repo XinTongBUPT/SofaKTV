@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { execSync } from "node:child_process";
-import { platform, tmpdir } from "node:os";
+import { platform, tmpdir, homedir } from "node:os";
 import { resolve, dirname, join } from "node:path";
 import { prepareQrBgra, type BgraOverlay } from "./qr-overlay.ts";
 
@@ -48,6 +48,7 @@ function findMpvBinary(): string | null {
         ]
       : platform() === "darwin"
         ? [
+            join(homedir(), ".local", "bin", "mpv"),
             "/opt/homebrew/bin/mpv",
             "/usr/local/bin/mpv",
             "/Applications/mpv.app/Contents/MacOS/mpv",
@@ -71,6 +72,10 @@ export type MpvState = {
   duration: number;
   volume: number;
   vocal_channel: "L" | "R" | "both";
+  pitch: number;
+  vocal_reduce: boolean;
+  show_lyrics?: boolean;
+  lyrics_offset?: number;
 };
 
 /**
@@ -132,6 +137,8 @@ export class MpvController extends EventEmitter {
    *  paused/resumed/started events + loadFile, so player.state broadcasts
    *  can report it without an async getProperty round-trip. */
   private pausedState = false;
+  private pitchSemitones = 0;
+  private vocalReduce = false;
 
   /** Current pause state (synchronous). */
   isPaused(): boolean {
@@ -408,6 +415,10 @@ export class MpvController extends EventEmitter {
     // Reset to a known state before loading; channel will be re-applied
     // by detectAudioMode after the 'started' event.
     await Promise.resolve(this.removeKaraokeFilter()).catch(() => {});
+    await Promise.resolve(this.removeFilter("@ktv_pitch")).catch(() => {});
+    await Promise.resolve(this.removeFilter("@ktv_vocal")).catch(() => {});
+    this.pitchSemitones = 0;
+    this.vocalReduce = false;
     await Promise.resolve(this.mpv.load(path, "replace"));
     // mpv may carry pause=true from a previous EOF (--keep-open=yes parks
     // pause=true on the last frame). Force play so the new song actually
@@ -523,8 +534,66 @@ export class MpvController extends EventEmitter {
   }
 
   private removeKaraokeFilter(): Promise<void> | void {
+    return this.removeFilter("@karaoke");
+  }
+
+  private removeFilter(label: string): Promise<void> | void {
     if (!this.mpv) return;
-    return Promise.resolve(this.mpv.command("af", ["remove", "@karaoke"]));
+    return Promise.resolve(this.mpv.command("af", ["remove", label]));
+  }
+
+  /**
+   * Real-time pitch shift in semitones (-6..+6) via librubberband without
+   * changing song tempo. 0 removes the filter cleanly.
+   */
+  async setPitch(semitones: number): Promise<number> {
+    if (!this.mpv) throw new Error("mpv not started");
+    const clamped = Math.max(-6, Math.min(6, Math.round(semitones)));
+    await Promise.resolve(this.removeFilter("@ktv_pitch")).catch(() => {});
+    if (clamped !== 0) {
+      const scale = Math.pow(2, clamped / 12).toFixed(6);
+      await Promise.resolve(
+        this.mpv.command("af", [
+          "add",
+          `@ktv_pitch:rubberband=pitch-scale=${scale}:formant=preserved`,
+        ]),
+      );
+    }
+    this.pitchSemitones = clamped;
+    this.emit("pitch-changed", { pitch: clamped });
+    return clamped;
+  }
+
+  getPitch(): number {
+    return this.pitchSemitones;
+  }
+
+  /**
+   * Center-channel vocal attenuation for normal stereo YouTube/online MVs
+   * that don't have separate L/R karaoke channels.
+   */
+  async setVocalReduce(on: boolean): Promise<boolean> {
+    if (!this.mpv) throw new Error("mpv not started");
+    await Promise.resolve(this.removeFilter("@ktv_vocal")).catch(() => {});
+    if (on) {
+      // Preserve sub-220Hz bass/kick, attenuate center-panned vocals above
+      // 220Hz, boost stereo side accompaniment, and prevent clipping.
+      const graph =
+        "asplit[a][b];" +
+        "[a]lowpass=f=220[low];" +
+        "[b]highpass=f=220,stereotools=mlev=0.12:slev=2.6:softclip=true[hi];" +
+        "[low][hi]amix=inputs=2:normalize=0,volume=1.5,alimiter=limit=0.95";
+      await Promise.resolve(
+        this.mpv.command("af", ["add", `@ktv_vocal:lavfi=[${graph}]`]),
+      );
+    }
+    this.vocalReduce = on;
+    this.emit("vocal-reduce-changed", { vocal_reduce: on });
+    return on;
+  }
+
+  getVocalReduce(): boolean {
+    return this.vocalReduce;
   }
 
   /**
@@ -557,7 +626,7 @@ export class MpvController extends EventEmitter {
 
   async setVolume(vol: number): Promise<void> {
     if (!this.mpv) return;
-    const clamped = Math.max(0, Math.min(130, vol));
+    const clamped = Math.max(0, Math.min(300, vol));
     // node-mpv 1.x's `volume()` helper has been flaky: it returns void
     // without an awaitable, and silently no-ops when the player is in
     // idle state (between songs). The IPC `set_property volume` form
@@ -617,7 +686,13 @@ export class MpvController extends EventEmitter {
   }
 
   async getState(): Promise<Partial<MpvState>> {
-    if (!this.mpv) return { vocal_channel: this.currentChannel };
+    if (!this.mpv) {
+      return {
+        vocal_channel: this.currentChannel,
+        pitch: this.pitchSemitones,
+        vocal_reduce: this.vocalReduce,
+      };
+    }
     try {
       const [path, paused, pos, dur, vol] = await Promise.all([
         this.mpv.getProperty("path"),
@@ -633,9 +708,15 @@ export class MpvController extends EventEmitter {
         duration: Number(dur) || 0,
         volume: Number(vol) || 0,
         vocal_channel: this.currentChannel,
+        pitch: this.pitchSemitones,
+        vocal_reduce: this.vocalReduce,
       };
     } catch {
-      return { vocal_channel: this.currentChannel };
+      return {
+        vocal_channel: this.currentChannel,
+        pitch: this.pitchSemitones,
+        vocal_reduce: this.vocalReduce,
+      };
     }
   }
 

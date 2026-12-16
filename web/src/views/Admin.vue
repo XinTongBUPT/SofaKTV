@@ -31,6 +31,37 @@ const portraitProgress = ref<{
 } | null>(null);
 const portraitRunning = ref(false);
 const portraitMinSongs = ref(2);
+const feedbackList = ref<
+  Array<{
+    id: number;
+    category: string;
+    message: string;
+    sender: string | null;
+    song_id: number | null;
+    song_title: string | null;
+    page: string | null;
+    created_at: number;
+  }>
+>([]);
+
+const FEEDBACK_LABELS: Record<string, string> = {
+  vocal: "消音效果",
+  lyrics: "歌词问题",
+  audio: "音质/卡顿",
+  search: "点歌/搜歌",
+  feature: "功能建议",
+  other: "其他",
+};
+
+async function loadFeedback() {
+  const res = await api.listFeedback().catch(() => null);
+  if (res) feedbackList.value = res.items ?? [];
+}
+
+async function removeFeedback(id: number) {
+  await api.deleteFeedback(id).catch(() => {});
+  feedbackList.value = feedbackList.value.filter((f) => f.id !== id);
+}
 
 async function refresh() {
   try {
@@ -41,6 +72,7 @@ async function refresh() {
     const pp = await api.portraitProgress();
     portraitRunning.value = pp.running;
     portraitProgress.value = pp.progress;
+    await loadFeedback();
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err);
   }
@@ -264,6 +296,38 @@ async function pickFolder() {
     </div>
 
     <div v-if="error" class="text-red-400 text-sm">{{ error }}</div>
+
+    <div class="card space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="font-semibold">📝 用户反馈记录 ({{ feedbackList.length }})</div>
+        <button class="btn-ghost text-xs" @click="loadFeedback">刷新</button>
+      </div>
+      <div v-if="feedbackList.length === 0" class="text-xs text-muted">
+        暂无反馈记录。点击顶部「💬 反馈」提交后会自动保存在这里和数据库 feedback 表中。
+      </div>
+      <ul v-else class="space-y-2 max-h-72 overflow-y-auto">
+        <li
+          v-for="fb in feedbackList"
+          :key="fb.id"
+          class="rounded-xl p-3 bg-black/25 border border-white/10 space-y-1 text-xs"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/35 text-[11px]">
+                {{ FEEDBACK_LABELS[fb.category] ?? fb.category }}
+              </span>
+              <span v-if="fb.sender" class="text-white/80 font-medium">{{ fb.sender }}</span>
+              <span v-if="fb.song_title" class="text-amber-200/85 truncate max-w-[14rem]">🎵 {{ fb.song_title }}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 text-[11px] text-white/45">
+              <span>{{ new Date(fb.created_at).toLocaleString() }}</span>
+              <button class="hover:text-rose-400" @click="removeFeedback(fb.id)">删除</button>
+            </div>
+          </div>
+          <div class="text-white/90 whitespace-pre-wrap leading-relaxed">{{ fb.message }}</div>
+        </li>
+      </ul>
+    </div>
 
     <div class="card text-xs text-muted space-y-1">
       <div>配置：编辑 config.json 后重启 backend</div>

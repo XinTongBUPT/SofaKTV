@@ -1,6 +1,6 @@
 {
-  "name": "KTV",
-  "short_name": "KTV",
+  "name": "SofaKTV",
+  "short_name": "SofaKTV",
   "description": "Home karaoke",
   "display": "standalone",
   "display_override": ["fullscreen", "standalone"],

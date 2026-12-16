@@ -9,6 +9,9 @@ const song = ref<Song | null>(null);
 const position = ref(0);
 const duration = ref(0);
 const channel = ref<"L" | "R" | "both">("both");
+const vocalReduce = ref(false);
+const isOnline = ref(false);
+const pitch = ref(0);
 
 async function refresh() {
   try {
@@ -16,8 +19,10 @@ async function refresh() {
     song.value = s.current_song;
     if (typeof s.position === "number") position.value = s.position;
     if (typeof s.duration === "number") duration.value = s.duration;
-    const ch = (s as { vocal_channel?: "L" | "R" | "both" }).vocal_channel;
-    if (ch) channel.value = ch;
+    if (s.vocal_channel) channel.value = s.vocal_channel;
+    if (typeof s.vocal_reduce === "boolean") vocalReduce.value = s.vocal_reduce;
+    if (typeof s.is_online === "boolean") isOnline.value = s.is_online;
+    if (typeof s.pitch === "number") pitch.value = s.pitch;
   } catch {
     /* ignore */
   }
@@ -33,9 +38,15 @@ onMounted(() => {
       const p = m.payload as {
         current_song: Song | null;
         vocal_channel?: "L" | "R" | "both";
+        vocal_reduce?: boolean;
+        is_online?: boolean;
+        pitch?: number;
       };
       song.value = p.current_song;
       if (p.vocal_channel) channel.value = p.vocal_channel;
+      if (typeof p.vocal_reduce === "boolean") vocalReduce.value = p.vocal_reduce;
+      if (typeof p.is_online === "boolean") isOnline.value = p.is_online;
+      if (typeof p.pitch === "number") pitch.value = p.pitch;
     }
   });
   timer = setInterval(refresh, 2000);
@@ -51,9 +62,11 @@ const progressPct = computed(() =>
     : 0,
 );
 
-// "原唱" when the playing channel carries the vocals (or full mix), else "伴唱".
-const vocalMode = computed<"原唱" | "伴唱">(() => {
-  if (!song.value || channel.value === "both") return "原唱";
+// "原唱" when the playing channel carries the vocals (or full mix), else "伴唱"/"消音".
+const vocalMode = computed<"原唱" | "伴唱" | "消音">(() => {
+  if (!song.value) return "原唱";
+  if (isOnline.value) return vocalReduce.value ? "消音" : "原唱";
+  if (channel.value === "both") return "原唱";
   return channel.value === song.value.vocal_channel ? "原唱" : "伴唱";
 });
 
@@ -64,8 +77,11 @@ async function skip() {
   await api.skip();
 }
 async function toggleVocal() {
-  // optimistic flip so the label updates instantly; refresh confirms
-  channel.value = channel.value === "L" ? "R" : channel.value === "R" ? "L" : "R";
+  if (isOnline.value) {
+    vocalReduce.value = !vocalReduce.value;
+  } else {
+    channel.value = channel.value === "L" ? "R" : channel.value === "R" ? "L" : "R";
+  }
   await api.toggleVocal();
 }
 </script>
@@ -98,7 +114,7 @@ async function toggleVocal() {
         <!-- Original/accompaniment toggle: shows the CURRENT mode, tap to switch -->
         <button
           class="btn-icon !w-auto !h-9 px-3 text-xs font-medium flex items-center gap-1 whitespace-nowrap"
-          :class="vocalMode === '伴唱' ? 'text-accent' : ''"
+          :class="vocalMode !== '原唱' ? 'text-accent' : ''"
           title="点击切换 原唱/伴唱"
           @click="toggleVocal"
         >

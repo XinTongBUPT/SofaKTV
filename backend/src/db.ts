@@ -45,6 +45,8 @@ export type Song = {
   cached: 0 | 1;
   local_path: string | null;
   vocal_channel: "L" | "R";
+  audio_layout?: "unknown" | "stereo" | "dual-L" | "dual-R";
+  ai_inst_path?: string | null;
   last_played_at: number | null;
   play_count: number;
 };
@@ -122,6 +124,17 @@ CREATE TABLE IF NOT EXISTS artist_portraits (
   source_url TEXT,
   fetched_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  category TEXT NOT NULL,
+  message TEXT NOT NULL,
+  sender TEXT,
+  song_id INTEGER,
+  song_title TEXT,
+  page TEXT,
+  created_at INTEGER NOT NULL
+);
 `;
 
 const MIGRATIONS: Array<{ name: string; sql: string }> = [
@@ -147,6 +160,16 @@ const MIGRATIONS: Array<{ name: string; sql: string }> = [
     // this mechanism" so existing rows aren't accidentally pruned.
     sql: "ALTER TABLE songs ADD COLUMN last_seen_at INTEGER",
   },
+  {
+    name: "add audio_layout",
+    // 'unknown' | 'stereo' | 'dual-L' | 'dual-R' — auto-detected by FFmpeg probe.
+    sql: "ALTER TABLE songs ADD COLUMN audio_layout TEXT NOT NULL DEFAULT 'unknown'",
+  },
+  {
+    name: "add ai_inst_path",
+    // Path to AI-separated pure instrumental AAC (.inst.m4a) when generated.
+    sql: "ALTER TABLE songs ADD COLUMN ai_inst_path TEXT",
+  },
 ];
 
 const INDEXES = `
@@ -158,6 +181,7 @@ CREATE INDEX IF NOT EXISTS idx_songs_year ON songs(year_int);
 CREATE INDEX IF NOT EXISTS idx_queue_position ON queue(position);
 CREATE INDEX IF NOT EXISTS idx_dl_status ON download_tasks(status);
 CREATE INDEX IF NOT EXISTS idx_dl_song ON download_tasks(song_id);
+CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback(created_at);
 `;
 
 export type Db = DatabaseSyncInstance;

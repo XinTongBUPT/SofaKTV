@@ -16,7 +16,7 @@ import { execSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { platform } from "node:os";
+import { platform, homedir } from "node:os";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(__dirname, "..");
@@ -77,7 +77,11 @@ check("mpv reachable", () => {
           "C:/Program Files (x86)/mpv/mpv.exe",
         ]
       : platform() === "darwin"
-        ? ["/opt/homebrew/bin/mpv", "/usr/local/bin/mpv"]
+        ? [
+            resolve(homedir(), ".local", "bin", "mpv"),
+            "/opt/homebrew/bin/mpv",
+            "/usr/local/bin/mpv",
+          ]
         : ["/usr/bin/mpv", "/usr/local/bin/mpv"];
   const hit = candidates.find((c) => existsSync(c));
   if (hit) pass("mpv reachable", hit);

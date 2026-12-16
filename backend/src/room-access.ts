@@ -22,7 +22,28 @@ export function registerRoomAccess(app: FastifyInstance, room: RoomAccess, port:
   const key = randomBytes(32);
   const sign = (value: string) => createHmac("sha256", key).update(value).digest("hex");
   const publicOrigin = enabled ? new URL(room.public_url).origin : "";
-  const allowedOrigins = new Set([publicOrigin, `http://localhost:${port}`, `http://127.0.0.1:${port}`]);
+  const localhostOrigin = port === 80 ? "http://localhost" : `http://localhost:${port}`;
+  const loopbackOrigin = port === 80 ? "http://127.0.0.1" : `http://127.0.0.1:${port}`;
+  const allowedOrigins = new Set([publicOrigin, localhostOrigin, loopbackOrigin]);
+  const isOriginAllowed = (origin: string, reqHost?: string) => {
+    if (allowedOrigins.has(origin)) return true;
+    try {
+      const u = new URL(origin);
+      if (reqHost && u.host === reqHost) return true;
+      const effectivePort = u.port || (u.protocol === "http:" ? "80" : u.protocol === "https:" ? "443" : "");
+      if (
+        u.protocol === "http:" &&
+        effectivePort === String(port) &&
+        (/\.local$/i.test(u.hostname) ||
+          /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname))
+      ) {
+        return true;
+      }
+    } catch {
+      /* ignore malformed origin */
+    }
+    return false;
+  };
   const attempts = new Map<string, { count: number; expires: number }>();
   let globalAttempts = { count: 0, expires: 0 };
   app.decorateRequest("roomRole", null);
@@ -47,11 +68,11 @@ export function registerRoomAccess(app: FastifyInstance, room: RoomAccess, port:
     if (path.startsWith("/api/") || path === "/ws") {
       rep.header("Cache-Control", "no-store");
       if ((req.method !== "GET" && req.method !== "HEAD") || path === "/ws") {
-        if (req.headers.origin && !allowedOrigins.has(req.headers.origin)) {
+        if (req.headers.origin && !isOriginAllowed(req.headers.origin, req.headers.host)) {
           return rep.code(403).send({ error: "不允许跨站操作" });
         }
       }
-      if (path === "/api/session" || path === "/api/session/join") return;
+      if (path === "/api/session" || path === "/api/session/join" || path === "/api/meta") return;
       if (!req.roomRole) return rep.code(401).send({ error: "请先输入房间口令" });
       if (req.roomRole === "guest" && (
         (path.startsWith("/api/admin/") && path !== "/api/admin/qrcode" && path !== "/api/admin/qrcode/wifi") ||
@@ -76,7 +97,16 @@ export function registerRoomAccess(app: FastifyInstance, room: RoomAccess, port:
     const r = equal(code, room.admin_code) ? "admin" : equal(code, room.guest_code) ? "guest" : null;
     if (!r) return rep.code(401).send({ error: "口令不正确" });
     const payload = `${r}.${now + 12 * 60 * 60 * 1000}.${randomBytes(16).toString("hex")}`;
-    const local = req.headers.host === `localhost:${port}` || req.headers.host === `127.0.0.1:${port}`;
+    const host = req.headers.host ?? "";
+    const hostName = host.replace(/:\d+$/, "");
+    const hostPort = host.includes(":") ? host.split(":").pop() : "80";
+    const isLanOrLocalHost =
+      hostPort === String(port) &&
+      (hostName === "localhost" ||
+        hostName === "127.0.0.1" ||
+        /\.local$/i.test(hostName) ||
+        /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostName));
+    const local = isLanOrLocalHost && req.headers["x-forwarded-proto"] !== "https";
     rep.header("Set-Cookie", `ktv_session=${payload}.${sign(payload)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200${local ? "" : "; Secure"}`);
     return { role: r };
   });

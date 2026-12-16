@@ -2,9 +2,10 @@ import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { platform } from "node:os";
 import { resolve } from "node:path";
-import { networkInterfaces as netIfaces } from "node:os";
 import QRCode from "qrcode";
+import { formatHttpUrl, getLanIps, getLocalMdnsHost, startMdnsAlias } from "./lan-info.ts";
 
 import { loadConfig, projectRoot } from "./config.ts";
 import { openDb, backfillYears } from "./db.ts";
@@ -12,12 +13,15 @@ import { OpenListClient } from "./openlist-client.ts";
 import { spawnOpenList, waitForOpenList } from "./openlist-spawner.ts";
 import type { OpenListProcess } from "./openlist-spawner.ts";
 import { MpvController } from "./mpv-controller.ts";
+import { WebPlayerController } from "./web-player-controller.ts";
 import { Orchestrator } from "./queue-orchestrator.ts";
 import { Scanner } from "./scanner.ts";
 import { DownloadManager } from "./download-manager.ts";
 import { registerSongsRoutes } from "./api/songs.ts";
 import { registerQueueRoutes } from "./api/queue.ts";
 import { registerOnlineRoutes } from "./api/online.ts";
+import { registerStreamRoutes } from "./api/stream.ts";
+import { OnlineCacheManager } from "./online-cache.ts";
 import {
   resolveDirectUrl as resolveOnlineDirectUrl,
   parseCloudPath as parseOnlineCloudPath,
@@ -126,7 +130,7 @@ async function main() {
       mkdirSync(dataDir, { recursive: true });
       qrPath = resolve(dataDir, "qr.png");
       const lan = primaryLanIp();
-      const url = config.room.public_url || `http://${lan ?? "localhost"}:${config.http_port}`;
+      const url = config.room.public_url || formatHttpUrl(lan ?? "localhost", config.http_port);
       const png = await QRCode.toBuffer(url, {
         errorCorrectionLevel: "M",
         margin: 2,
@@ -168,18 +172,26 @@ async function main() {
   if (qrPath) qrOverlays.push({ path: qrPath, corner: "top-right" });
   if (qrWifiPath) qrOverlays.push({ path: qrWifiPath, corner: "top-left" });
 
-  const mpv = new MpvController({
-    vocalChannelDefault: config.vocal_channel_default,
-    binaryPath: config.mpv.binary_path || undefined,
-    fullscreen: config.mpv.fullscreen,
-    qrOverlays,
-  });
+  const mpv: MpvController | WebPlayerController =
+    config.playback_mode === "web"
+      ? new WebPlayerController({
+          vocalChannelDefault: config.vocal_channel_default,
+        })
+      : new MpvController({
+          vocalChannelDefault: config.vocal_channel_default,
+          binaryPath: config.mpv.binary_path || undefined,
+          fullscreen: config.mpv.fullscreen,
+          qrOverlays,
+        });
 
   try {
     await mpv.start();
+    if (config.playback_mode === "web") {
+      console.log("[player] web-embedded mode active (no external mpv window)");
+    }
   } catch (err) {
     console.warn(
-      `[main] mpv failed to start (will retry on first playback attempt):`,
+      `[main] player failed to start (will retry on first playback attempt):`,
       err,
     );
   }
@@ -202,7 +214,7 @@ async function main() {
     }[c] as typeof c);
 
   const qrFloaters: FloaterHandle[] = [];
-  if (config.qr_floater.enabled && qrPath) {
+  if (config.playback_mode === "mpv" && config.qr_floater.enabled && qrPath) {
     const scriptName =
       process.platform === "darwin" ? "qr-floater.swift" : "qr-floater.ps1";
     const scriptPath = resolve(root, "scripts", scriptName);
@@ -250,21 +262,27 @@ async function main() {
 
   // --- Orchestrator ---------------------------------------------------------
 
-  const orchestrator = new Orchestrator(db, downloads, mpv, config.library_path, {
-    prefetchAhead: config.scheduler.prefetch_ahead,
-    pollIntervalMs: config.scheduler.poll_interval_ms,
-    baiduRoot: config.baidu_root,
-    resolveLibraryUrl: (cloudPath) => openlist.playbackUrl(cloudPath.slice("openlist://".length)),
-    resolveOnlineUrl: async (cloudPath: string) => {
-      const parsed = parseOnlineCloudPath(cloudPath);
-      if (!parsed) throw new Error(`not an online cloud_path: ${cloudPath}`);
-      return resolveOnlineDirectUrl(
-        config.online,
-        onlineWatchUrl(parsed.source, parsed.videoId),
-      );
+  const orchestrator = new Orchestrator(
+    db,
+    downloads,
+    mpv as MpvController,
+    config.library_path,
+    {
+      prefetchAhead: config.scheduler.prefetch_ahead,
+      pollIntervalMs: config.scheduler.poll_interval_ms,
+      baiduRoot: config.baidu_root,
+      idleFiller: config.idle_filler,
+      resolveLibraryUrl: (cloudPath) => openlist.playbackUrl(cloudPath.slice("openlist://".length)),
+      resolveOnlineUrl: async (cloudPath: string) => {
+        const parsed = parseOnlineCloudPath(cloudPath);
+        if (!parsed) throw new Error(`not an online cloud_path: ${cloudPath}`);
+        return resolveOnlineDirectUrl(
+          config.online,
+          onlineWatchUrl(parsed.source, parsed.videoId),
+        );
+      },
     },
-  });
-  orchestrator.start();
+  );
 
   const scanner = new Scanner(db, openlist, config.openlist.root ?? config.baidu_root);
 
@@ -309,13 +327,23 @@ async function main() {
     await fastify.register(fastifyStatic, {
       root: webDist,
       prefix: "/",
-      wildcard: false,
+      wildcard: true,
+      setHeaders: (res, pathName) => {
+        if (pathName.endsWith("index.html")) {
+          res.header("Cache-Control", "no-store");
+        }
+      },
     });
-    // SPA fallback
+    // SPA fallback (never return index.html for missing JS/CSS/API assets)
     fastify.setNotFoundHandler(async (req, rep) => {
-      if (req.url.startsWith("/api") || req.url === "/ws") {
+      if (
+        req.url.startsWith("/api") ||
+        req.url === "/ws" ||
+        req.url.startsWith("/assets/")
+      ) {
         return rep.code(404).send({ error: "not found" });
       }
+      rep.header("Cache-Control", "no-store");
       return rep.sendFile("index.html");
     });
   } else {
@@ -326,10 +354,20 @@ async function main() {
     }));
   }
 
-  await registerSongsRoutes(fastify, db);
+  const onlineCache = new OnlineCacheManager(db, config.library_path, config.online);
+  onlineCache.on("cached", () => {
+    orchestrator.emit("queue.updated");
+  });
+  await registerSongsRoutes(fastify, db, config.library_path);
   await registerQueueRoutes(fastify, orchestrator);
-  await registerOnlineRoutes(fastify, db, orchestrator, config.online);
-  await registerControlRoutes(fastify, orchestrator, mpv);
+  await registerOnlineRoutes(fastify, db, orchestrator, config.online, onlineCache);
+  await registerControlRoutes(fastify, orchestrator, mpv, db, config.playback_mode);
+  await registerStreamRoutes(
+    fastify,
+    db,
+    config.online,
+    (cloudPath) => openlist.playbackUrl(cloudPath.slice("openlist://".length)),
+  );
   // Static serve cached portraits (data/portraits/<sha>.{jpg,png,...}).
   // Wikidata/Wikipedia images are CC-BY/CC-BY-SA — attribution lives on the
   // /api/artists rows, not in the file response, but the file itself is fine
@@ -369,7 +407,11 @@ async function main() {
     },
     config.room.public_url,
   );
-  await registerWs(fastify, orchestrator, adminEvents, downloads);
+  await registerWs(fastify, orchestrator, adminEvents, downloads, mpv);
+
+  fastify.get("/api/meta", async () => ({
+    room_name: config.room_name,
+  }));
 
   fastify.get("/api/health", async () => {
     const songCount = (
@@ -382,6 +424,7 @@ async function main() {
     ).c;
     return {
       ok: true,
+      playback_mode: config.playback_mode,
       openlist_up: await openlist.ping(),
       openlist_admin_url: openlistUrl,
       mpv_ready: mpv.isReady(),
@@ -391,24 +434,31 @@ async function main() {
     };
   });
 
+  let stopMdnsAlias: (() => void) | null = null;
   try {
     await fastify.listen({ port: config.http_port, host: config.http_host ?? (config.room.public_url ? "127.0.0.1" : "0.0.0.0") });
-    const nets = netIfaces();
-    const lan: string[] = [];
-    for (const ifaces of Object.values(nets)) {
-      for (const net of ifaces ?? []) {
-        if (net.family === "IPv4" && !net.internal) lan.push(net.address);
-      }
+    orchestrator.start();
+    const lan = getLanIps();
+    const lanAccessEnabled = config.http_host === "0.0.0.0" || (!config.http_host && !config.room.public_url);
+    if (lanAccessEnabled && lan.length) {
+      stopMdnsAlias = startMdnsAlias("ktv.local", config.http_port, lan[0]);
     }
+    const mdnsHost = getLocalMdnsHost();
     console.log("");
     console.log("================================================");
     console.log("  KTV is up.");
-    console.log(`    local:       http://localhost:${config.http_port}`);
+    console.log(`    local:       ${formatHttpUrl("localhost", config.http_port)}`);
     if (config.room.public_url) console.log(`    room:        ${config.room.public_url} (HTTPS tunnel required)`);
-    if (lan.length && (config.http_host === "0.0.0.0" || (!config.http_host && !config.room.public_url))) {
-      console.log(`    LAN (phone): http://${lan[0]}:${config.http_port}`);
+    if (lanAccessEnabled) {
+      if (lan.length) {
+        console.log(`    LAN (IP):    ${formatHttpUrl(lan[0], config.http_port)}`);
+      }
+      if (mdnsHost) {
+        console.log(`    LAN (.local): ${formatHttpUrl(mdnsHost, config.http_port)}`);
+        console.log(`    LAN TV大屏:   ${formatHttpUrl(mdnsHost, config.http_port)}/tv`);
+      }
     }
-    console.log(`    admin:       http://localhost:${config.http_port}/admin`);
+    console.log(`    admin:       ${formatHttpUrl("localhost", config.http_port)}/admin`);
     console.log(`    OpenList:    ${openlistUrl}`);
     const pw = openlistProc?.getInitialPassword();
     if (pw) {
@@ -418,6 +468,16 @@ async function main() {
     console.log("================================================");
     console.log("");
   } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "EADDRINUSE" && config.http_port === 80 && platform() === "darwin") {
+      console.error(
+        "\n[main] 80 端口当前被占用（通常是 macOS 自带 Apache httpd 正在运行）。\n" +
+          "请先在终端执行一次：\n" +
+          "  sudo apachectl stop && sudo launchctl unload -w /System/Library/LaunchDaemons/org.apache.httpd.plist\n" +
+          "然后再重新运行 npm start。\n",
+      );
+    }
+    stopMdnsAlias?.();
     console.error(err);
     process.exit(1);
   }
@@ -460,6 +520,7 @@ async function main() {
   // Graceful shutdown
   const shutdown = async () => {
     console.log("\n[main] shutting down ...");
+    stopMdnsAlias?.();
     orchestrator.stop();
     downloads.abortAll();
     for (const f of qrFloaters) {
@@ -486,13 +547,7 @@ async function main() {
 }
 
 function primaryLanIp(): string | null {
-  const nets = netIfaces();
-  for (const ifaces of Object.values(nets)) {
-    for (const net of ifaces ?? []) {
-      if (net.family === "IPv4" && !net.internal) return net.address;
-    }
-  }
-  return null;
+  return getLanIps()[0] ?? null;
 }
 
 // Last-ditch crash visibility. Without these handlers, an unhandled

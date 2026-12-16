@@ -16,6 +16,9 @@ const vocalChannel = ref<"L" | "R" | "both">("both");
 const position = ref(0);
 const duration = ref(0);
 const paused = ref(false);
+const pitch = ref(0);
+const vocalReduce = ref(false);
+const isOnline = ref(false);
 
 async function refresh() {
   try {
@@ -25,6 +28,9 @@ async function refresh() {
     if (typeof state.position === "number") position.value = state.position;
     if (typeof state.duration === "number") duration.value = state.duration;
     if (typeof state.paused === "boolean") paused.value = state.paused;
+    if (typeof state.pitch === "number") pitch.value = state.pitch;
+    if (typeof state.vocal_reduce === "boolean") vocalReduce.value = state.vocal_reduce;
+    if (typeof state.is_online === "boolean") isOnline.value = state.is_online;
   } catch {
     /* may fail if no current song */
   }
@@ -40,9 +46,15 @@ onMounted(() => {
       const p = msg.payload as {
         current_song: Song | null;
         vocal_channel?: "L" | "R" | "both";
+        pitch?: number;
+        vocal_reduce?: boolean;
+        is_online?: boolean;
       };
       song.value = p.current_song;
       if (p.vocal_channel) vocalChannel.value = p.vocal_channel;
+      if (typeof p.pitch === "number") pitch.value = p.pitch;
+      if (typeof p.vocal_reduce === "boolean") vocalReduce.value = p.vocal_reduce;
+      if (typeof p.is_online === "boolean") isOnline.value = p.is_online;
     }
   });
   pollTimer = setInterval(refresh, 2000);
@@ -114,9 +126,12 @@ defineExpose({ song, vocalChannel });
 
       <div class="flex items-center gap-3 text-xs text-muted pt-1">
         <span class="px-2 py-0.5 rounded-md bg-panel">
-          当前 {{ channelLabel(vocalChannel) }}
+          {{ isOnline ? (vocalReduce ? "消音伴奏" : "原唱/在线") : `当前 ${channelLabel(vocalChannel)}` }}
         </span>
-        <span>原唱在 {{ song.vocal_channel }}</span>
+        <span class="px-2 py-0.5 rounded-md bg-panel font-mono">
+          Key {{ pitch > 0 ? `+${pitch}` : pitch }}
+        </span>
+        <span v-if="!isOnline">原唱在 {{ song.vocal_channel }}</span>
       </div>
     </div>
 
@@ -166,9 +181,13 @@ defineExpose({ song, vocalChannel });
       <div class="text-xs text-white/45 flex items-center gap-2">
         <span class="px-2 py-0.5 rounded-full text-[10px]"
               style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08)">
-          当前 {{ channelLabel(vocalChannel) }}
+          {{ isOnline ? (vocalReduce ? "消音伴奏" : "原唱/在线") : `当前 ${channelLabel(vocalChannel)}` }}
         </span>
-        <span>原唱在 {{ song.vocal_channel }}</span>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono"
+              style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08)">
+          Key {{ pitch > 0 ? `+${pitch}` : pitch }}
+        </span>
+        <span v-if="!isOnline">原唱在 {{ song.vocal_channel }}</span>
       </div>
     </div>
     <div v-else class="text-center py-6 space-y-3">

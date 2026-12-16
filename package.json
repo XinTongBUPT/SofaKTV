@@ -1,8 +1,9 @@
 {
-  "name": "ktv",
-  "version": "0.1.0",
-  "description": "Home karaoke: phone QR point-song, on-demand Baidu Netdisk download, mpv playback, original/accompaniment toggle.",
+  "name": "sofa-ktv",
+  "version": "0.2.0",
+  "description": "SofaKTV: self-hosted living-room karaoke with web TV player, phone QR control, YouTube/Bilibili search, and real-time vocal reduction.",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
@@ -18,7 +19,8 @@
     "download": "tsx scripts/download.mjs",
     "doctor": "node scripts/doctor.mjs",
     "room:configure": "node scripts/configure-room.mjs",
-    "setup": "npm run install:all && npm run fetch:openlist && npm run build:web",
+    "setup": "npm run install:all && npm run build:web",
+    "setup:openlist": "npm run install:all && npm run fetch:openlist && npm run build:web",
     "test": "vitest run",
     "typecheck": "tsc -p backend/tsconfig.json --noEmit"
   },

@@ -1,3 +1,5 @@
+import { existsSync, unlinkSync } from "node:fs";
+import { resolve, sep } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { Db, Song } from "../db.ts";
 import { popularArtistsInLibrary } from "../popular-artists.ts";
@@ -5,6 +7,7 @@ import { popularArtistsInLibrary } from "../popular-artists.ts";
 export async function registerSongsRoutes(
   fastify: FastifyInstance,
   db: Db,
+  libraryPath?: string,
 ): Promise<void> {
   fastify.get<{
     Querystring: {
@@ -12,6 +15,7 @@ export async function registerSongsRoutes(
       limit?: string;
       artist?: string;
       sort?: string;
+      cached_only?: string;
     };
   }>("/api/songs", async (req) => {
     const q = (req.query.q ?? "").toLowerCase().trim();
@@ -26,6 +30,9 @@ export async function registerSongsRoutes(
     let sql = "SELECT * FROM songs";
     const where: string[] = [];
     const params: Array<string | number> = [];
+    if (req.query.cached_only === "1") {
+      where.push("cached = 1");
+    }
     if (q) {
       where.push(
         "(pinyin LIKE ? OR artist_pinyin LIKE ? OR title LIKE ? OR artist LIKE ?)",
@@ -95,6 +102,40 @@ export async function registerSongsRoutes(
     if (!row) return rep.code(404).send({ error: "not found" });
     return row;
   });
+
+  fastify.delete<{ Params: { id: string } }>(
+    "/api/songs/:id/cache",
+    async (req, rep) => {
+      const id = parseInt(req.params.id, 10);
+      const row = db
+        .prepare("SELECT * FROM songs WHERE id = ?")
+        .get(id) as Song | undefined;
+      if (!row) return rep.code(404).send({ error: "not found" });
+      const ytCacheRoot = libraryPath
+        ? resolve(libraryPath, "yt-cache")
+        : null;
+      const safeDeleteYtCacheFile = (p: string | null | undefined) => {
+        if (!p || !existsSync(p)) return;
+        const resolved = resolve(p);
+        const safe =
+          row.cloud_path.startsWith("online://") &&
+          (!ytCacheRoot || resolved.startsWith(ytCacheRoot + sep));
+        if (safe) {
+          try {
+            unlinkSync(resolved);
+          } catch {
+            /* ignore */
+          }
+        }
+      };
+      safeDeleteYtCacheFile(row.local_path);
+      safeDeleteYtCacheFile(row.ai_inst_path);
+      db.prepare(
+        "UPDATE songs SET cached = 0, local_path = NULL, audio_layout = 'unknown', ai_inst_path = NULL WHERE id = ?",
+      ).run(id);
+      return { ok: true, id };
+    },
+  );
 
   // Map from artist name → portrait URL ("/portraits/<file>"), built on the
   // fly per request from the artist_portraits table.
