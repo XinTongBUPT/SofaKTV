@@ -20,7 +20,7 @@
 
 ## ✨ 核心特性
 
-- **🖥️ 网页内嵌大屏（`/tv`）**：直接用 Safari / Chrome 打开即可播放 MV、显示二维码、飘弹幕、播放互动特效和双行歌词，支持全屏悬浮胶囊控制台。
+- **🖥️ 网页内嵌大屏（`/tv`）**：直接用 Chrome / Edge / Firefox / Safari 打开即可播放 MV、显示二维码、飘弹幕、播放互动特效和双行歌词，支持全屏悬浮胶囊控制台。
 - **📱 手机免装 App 扫码点歌**：同 Wi-Fi 下手机扫码即开点歌台，支持搜索、置顶、插播、遥控播放/消音/升降调/调歌词。
 - **🌐 YouTube + B站双在线音源 & 自动秒播缓存**：
   - 海外推荐 **YouTube**（可选读取本地浏览器 Cookie 免广告直出高画质）；国内可直连 **B站（Bilibili）** 免代理搜 KTV/伴奏。
@@ -102,7 +102,7 @@ npm start
 ```
 
 - **`room_name`**：自定义左上角标题与浏览器标题（如改成自己家的客厅名字）。
-- **`online.cookies_from_browser`**：海外有 YouTube Premium 时可填 `"safari"` 或 `"chrome"`（需配合 Safari/Chrome 登录状态）；国内或不登陆直接留空 `""` 即可，配合 B站音源也能流畅搜歌。
+- **`online.cookies_from_browser`**：如希望复用浏览器登录态（如 YouTube Premium），可填 `"chrome"`、`"edge"`、`"firefox"` 或 macOS 下的 `"safari"`（支持 yt-dlp 支持的任意浏览器）；国内或不登录直接留空 `""` 即可。
 - **`online.proxy`**：如本地网络需要代理访问 YouTube，可填 `"http://127.0.0.1:7890"`。
 
 ---

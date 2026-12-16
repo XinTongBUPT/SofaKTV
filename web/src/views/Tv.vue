@@ -65,6 +65,19 @@ const aiStatus = ref<AiStatus | null>(null);
 const audioLayout = ref<"unknown" | "stereo" | "dual-L" | "dual-R">("unknown");
 const needsUserUnlock = ref(false);
 const currentHost = typeof window !== "undefined" ? window.location.host : "localhost:8080";
+const browserAutoplayHint = (() => {
+  if (typeof navigator === "undefined") {
+    return "可在浏览器站点权限中允许自动播放声音，以后点歌即可自动开唱";
+  }
+  const ua = navigator.userAgent;
+  if (/Safari/i.test(ua) && !/Chrome|Chromium|Edg|Firefox|OPR/i.test(ua)) {
+    return "可在 Safari「设置 → 网站 → 自动播放」将该站点设为“允许所有自动播放”，以后全用手机即可自动开唱";
+  }
+  if (/Firefox/i.test(ua)) {
+    return "可在 Firefox 地址栏左侧权限图标中将「自动播放」设为允许音频与视频，以后全用手机即可自动开唱";
+  }
+  return "可在浏览器地址栏左侧「网站设置 → 声音」将本站点设为允许，以后全用手机即可自动开唱";
+})();
 const audioNeedsResume = ref(false);
 const videoLoading = ref(false);
 const videoErrorMsg = ref("");
@@ -1939,8 +1952,8 @@ onUnmounted(() => {
             }}
           </button>
           <p class="text-xs text-white/60 max-w-md leading-relaxed">
-            由于浏览器安全策略，新开/刷新页面后需在电脑点一次才能出声；<br />
-            可在 Safari「设置 → 网站 → 自动播放」把 <span class="text-white/85 font-mono">{{ currentHost }}</span> 设为“允许所有自动播放”，以后全用手机即可自动开唱
+            由于浏览器安全策略，新开/刷新页面后需在页面点一次才能出声（<span class="text-white/85 font-mono">{{ currentHost }}</span>）；<br />
+            {{ browserAutoplayHint }}
           </p>
         </div>
 
